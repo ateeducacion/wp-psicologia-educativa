@@ -7,6 +7,7 @@
 
 namespace Pse\Access;
 
+use Pse\Centre\CentreCatalogue;
 use Pse\Centre\Zones;
 use Pse\PostType\Requests;
 
@@ -23,6 +24,11 @@ final class Access {
 	public const CAP_OVERSEE = 'pse_oversee_requests';
 	public const CAP_ZONES   = 'pse_manage_zones';
 	public const CAP_APP     = 'pse_manage_app';
+
+	/**
+	 * User option marking that the zones list gave the psychologist role.
+	 */
+	public const OPTION_ROLE_FROM_ZONES = 'pse_role_from_zones';
 
 	/**
 	 * Capabilities of each role.
@@ -87,6 +93,65 @@ final class Access {
 			$allcaps[ self::CAP_ATTEND ] = true;
 		}
 		return $allcaps;
+	}
+
+	/**
+	 * Give the psychologist role to whoever is in the zones list, and take it
+	 * back when they leave it.
+	 *
+	 * El permiso para atender ya sale de la lista (`attend_by_zones_list`);
+	 * el perfil es para que en Usuarios se vea quién es quién. Se aplica al
+	 * entrar, cuando la cuenta existe seguro. Solo se quita el perfil que dio
+	 * la lista: el dado a mano en Usuarios no se toca. La marca va en una
+	 * opción de usuario porque es de este sitio (ADR-0008, ADR-0010).
+	 *
+	 * @return void
+	 */
+	public static function sync_zone_role(): void {
+		$user = wp_get_current_user();
+		if ( ! $user->exists() ) {
+			return;
+		}
+		$role    = 'pse_psychologist';
+		$in_list = array() !== Zones::of_email( (string) $user->user_email );
+		$marked  = (bool) get_user_option( self::OPTION_ROLE_FROM_ZONES, $user->ID );
+		$has     = in_array( $role, (array) $user->roles, true );
+
+		if ( $in_list && ! $has ) {
+			$user->add_role( $role );
+			update_user_option( $user->ID, self::OPTION_ROLE_FROM_ZONES, 1 );
+		} elseif ( ! $in_list && $marked ) {
+			if ( $has ) {
+				$user->remove_role( $role );
+			}
+			delete_user_option( $user->ID, self::OPTION_ROLE_FROM_ZONES );
+		}
+	}
+
+	/**
+	 * Code of the centre whose shared account is in use, or ''.
+	 *
+	 * Cada centro tiene una cuenta propia cuyo usuario, o la parte de su
+	 * correo antes de la arroba, es su código. Esa cuenta no es de nadie: no
+	 * solicita (instrucción de quién solicita, ADR-0010), pero se le dice por
+	 * qué. Solo cuenta si el código está en el catálogo.
+	 *
+	 * @param int $user_id User; 0 is the current one.
+	 * @return string
+	 */
+	public static function centre_account_code( int $user_id = 0 ): string {
+		$user = get_userdata( $user_id ? $user_id : get_current_user_id() );
+		if ( ! $user ) {
+			return '';
+		}
+		$email = (string) $user->user_email;
+		foreach ( array( (string) $user->user_login, (string) strtok( $email, '@' ) ) as $candidate ) {
+			$candidate = trim( $candidate );
+			if ( preg_match( '/^\d{8}$/', $candidate ) && null !== CentreCatalogue::find( $candidate ) ) {
+				return $candidate;
+			}
+		}
+		return '';
 	}
 
 	/**

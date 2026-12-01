@@ -36,10 +36,18 @@ final class Views {
 			'zones'  => 'zones',
 		);
 		if ( ! isset( $screens[ $tab ], Screen::tabs()[ $tab ] ) ) {
+			// La cuenta del centro no es de nadie: no solicita, pero se le dice por qué (ADR-0010).
+			$centre      = Access::centre_account_code();
+			$names       = wp_roles()->role_names;
+			$coordinator = translate_user_role( $names['pse_coordinator'] ?? 'pse_coordinator' );
+			$body        = '' !== $centre
+				? '<div class="alert alert-warning"><p>Ha entrado con la cuenta del centro educativo (' . esc_html( self::centre_label( $centre ) ) . '). Con ella no se puede solicitar.</p>'
+					. '<p class="mb-0">Las solicitudes las hace la dirección del centro, cada persona con su propio usuario. Si la dirección ha delegado esta tarea en otra persona del centro, debe comunicarlo a «' . esc_html( $coordinator ) . '».</p></div>'
+				: '<div class="alert alert-warning">Su cuenta no tiene ningún perfil en este aplicativo, o no tiene un centro asignado. Si cree que es un error, contacte con quien lo administra.</div>';
 			return array(
 				'tab'   => '',
 				'title' => 'Sin acceso',
-				'body'  => '<div class="alert alert-warning">Su cuenta no tiene ningún perfil en este aplicativo, o no tiene un centro asignado. Si cree que es un error, contacte con quien lo administra.</div>',
+				'body'  => $body,
 			);
 		}
 		return (array) call_user_func( array( self::class, $screens[ $tab ] ) );

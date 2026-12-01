@@ -77,7 +77,9 @@ final class CentreCatalogue {
 		uasort(
 			$out,
 			static function ( string $a, string $b ): int {
-				return strcoll( $a, $b );
+				// Sin tildes ni mayúsculas, para que «Ávila» no vaya detrás de «Zarza».
+				$order = strcasecmp( remove_accents( $a ), remove_accents( $b ) );
+				return 0 !== $order ? $order : strcmp( $a, $b );
 			}
 		);
 
