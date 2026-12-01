@@ -8,6 +8,13 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
+## [0.2.2] — 2026-12-01
+
+### Añadido
+
+- **Perfil automático para quien atiende**: quien figura en «Zonas» con el correo de su cuenta recibe el perfil de psicología al entrar, y lo pierde al salir de la lista si se lo dio la lista. El perfil dado a mano en Usuarios no se toca (ADR-0010)
+- **Aviso a la cuenta del centro**: quien entra con la cuenta compartida de un centro ve que con ella no se solicita, que lo hace la dirección con su propio usuario y a quién se comunica una delegación, en lugar del mensaje genérico de «Sin acceso» (ADR-0010)
+
 ## [0.2.1] — 2026-11-25
 
 ### Cambiado

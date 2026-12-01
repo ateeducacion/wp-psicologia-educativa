@@ -6,7 +6,7 @@
  * Priority: 15
  *
  * @package Pse
- * @version 0.2.1
+ * @version 0.2.2
  */
 
 // phpcs:disable
@@ -325,7 +325,9 @@ final class CentreCatalogue {
 		uasort(
 			$out,
 			static function ( string $a, string $b ): int {
-				return strcoll( $a, $b );
+
+				$order = strcasecmp( remove_accents( $a ), remove_accents( $b ) );
+				return 0 !== $order ? $order : strcmp( $a, $b );
 			}
 		);
 
@@ -1325,6 +1327,7 @@ final class Zones {
 
 namespace Pse\Access;
 
+use Pse\Centre\CentreCatalogue;
 use Pse\Centre\Zones;
 use Pse\PostType\Requests;
 
@@ -1342,6 +1345,11 @@ final class Access {
 	public const CAP_OVERSEE = 'pse_oversee_requests';
 	public const CAP_ZONES   = 'pse_manage_zones';
 	public const CAP_APP     = 'pse_manage_app';
+
+
+
+
+	public const OPTION_ROLE_FROM_ZONES = 'pse_role_from_zones';
 
 
 
@@ -1406,6 +1414,65 @@ final class Access {
 			$allcaps[ self::CAP_ATTEND ] = true;
 		}
 		return $allcaps;
+	}
+
+
+
+
+
+
+
+
+
+
+
+
+
+	public static function sync_zone_role(): void {
+		$user = wp_get_current_user();
+		if ( ! $user->exists() ) {
+			return;
+		}
+		$role    = 'pse_psychologist';
+		$in_list = array() !== Zones::of_email( (string) $user->user_email );
+		$marked  = (bool) get_user_option( self::OPTION_ROLE_FROM_ZONES, $user->ID );
+		$has     = in_array( $role, (array) $user->roles, true );
+
+		if ( $in_list && ! $has ) {
+			$user->add_role( $role );
+			update_user_option( $user->ID, self::OPTION_ROLE_FROM_ZONES, 1 );
+		} elseif ( ! $in_list && $marked ) {
+			if ( $has ) {
+				$user->remove_role( $role );
+			}
+			delete_user_option( $user->ID, self::OPTION_ROLE_FROM_ZONES );
+		}
+	}
+
+
+
+
+
+
+
+
+
+
+
+
+	public static function centre_account_code( int $user_id = 0 ): string {
+		$user = get_userdata( $user_id ? $user_id : get_current_user_id() );
+		if ( ! $user ) {
+			return '';
+		}
+		$email = (string) $user->user_email;
+		foreach ( array( (string) $user->user_login, (string) strtok( $email, '@' ) ) as $candidate ) {
+			$candidate = trim( $candidate );
+			if ( preg_match( '/^\d{8}$/', $candidate ) && null !== CentreCatalogue::find( $candidate ) ) {
+				return $candidate;
+			}
+		}
+		return '';
 	}
 
 
@@ -2109,10 +2176,18 @@ final class Views {
 			'zones'  => 'zones',
 		);
 		if ( ! isset( $screens[ $tab ], Screen::tabs()[ $tab ] ) ) {
+
+			$centre      = Access::centre_account_code();
+			$names       = wp_roles()->role_names;
+			$coordinator = translate_user_role( $names['pse_coordinator'] ?? 'pse_coordinator' );
+			$body        = '' !== $centre
+				? '<div class="alert alert-warning"><p>Ha entrado con la cuenta del centro educativo (' . esc_html( self::centre_label( $centre ) ) . '). Con ella no se puede solicitar.</p>'
+					. '<p class="mb-0">Las solicitudes las hace la dirección del centro, cada persona con su propio usuario. Si la dirección ha delegado esta tarea en otra persona del centro, debe comunicarlo a «' . esc_html( $coordinator ) . '».</p></div>'
+				: '<div class="alert alert-warning">Su cuenta no tiene ningún perfil en este aplicativo, o no tiene un centro asignado. Si cree que es un error, contacte con quien lo administra.</div>';
 			return array(
 				'tab'   => '',
 				'title' => 'Sin acceso',
-				'body'  => '<div class="alert alert-warning">Su cuenta no tiene ningún perfil en este aplicativo, o no tiene un centro asignado. Si cree que es un error, contacte con quien lo administra.</div>',
+				'body'  => $body,
 			);
 		}
 		return (array) call_user_func( array( self::class, $screens[ $tab ] ) );
@@ -3013,6 +3088,7 @@ final class App {
 		add_action( 'init', array( Requests::class, 'register' ), 10 );
 		add_action( 'init', array( Access::class, 'grant_caps_to_roles' ), 11 );
 		add_filter( 'user_has_cap', array( Access::class, 'attend_by_zones_list' ), 10, 4 );
+		add_action( 'init', array( Access::class, 'sync_zone_role' ), 12 );
 		Mailer::register();
 
 
