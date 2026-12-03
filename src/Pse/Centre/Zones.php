@@ -9,16 +9,29 @@ namespace Pse\Centre;
 
 /**
  * La zona de un centro es su equipo de orientación de zona, que dice el
- * catálogo de centros (ADR-0004, adenda). Quien coordina solo pega dos listas:
- * «zona; correo» dice a quién se avisa y quién la ve —el profesional es la
- * cuenta del sitio que tiene ese correo—, y «código de centro; zona» corrige
- * o completa lo que el catálogo no dice.
+ * catálogo de centros (ADR-0004, adenda). Quien coordina pega tres listas:
+ * «zona; correo» dice quién ve la zona —el profesional es la cuenta del sitio
+ * que tiene ese correo—, «código de centro; correo» dice qué profesional
+ * atiende cada centro y es a quien se avisa (ADR-0011), y «código de centro;
+ * zona» corrige o completa lo que el catálogo no dice.
+ *
+ * Lo que va tras «#» es un comentario: no cuenta, pero se conserva, porque el
+ * texto se guarda tal como se pegó (para agrupar por equipo o anotar algo).
  */
 final class Zones {
 
 	public const OPTION_CENTRES = 'pse_centre_zones';
 
 	public const OPTION_STAFF = 'pse_zone_staff';
+
+	public const OPTION_CENTRE_STAFF = 'pse_centre_staff';
+
+	public const OPTION_TEXTS = 'pse_zone_lists_text';
+
+	/**
+	 * The pasted lists, by form field.
+	 */
+	public const FIELDS = array( 'pse_centres', 'pse_staff', 'pse_centre_staff' );
 
 	/**
 	 * Zone of each centre, code => zone.
@@ -38,6 +51,31 @@ final class Zones {
 	public static function staff(): array {
 		$raw = get_option( self::OPTION_STAFF, array() );
 		return is_array( $raw ) ? $raw : array();
+	}
+
+	/**
+	 * Who attends each centre, code => emails.
+	 *
+	 * @return array<string, string[]>
+	 */
+	public static function centre_staff(): array {
+		$raw = get_option( self::OPTION_CENTRE_STAFF, array() );
+		return is_array( $raw ) ? $raw : array();
+	}
+
+	/**
+	 * Emails to notify of a request from a centre.
+	 *
+	 * Si el centro tiene profesional asignado, solo a quien lo atiende; si no,
+	 * a toda su zona, para que la solicitud no se quede sin aviso (ADR-0011).
+	 *
+	 * @param string $code Centre code.
+	 * @param string $zone Zone of the request.
+	 * @return string[]
+	 */
+	public static function recipients( string $code, string $zone ): array {
+		$assigned = self::centre_staff()[ trim( $code ) ] ?? array();
+		return is_array( $assigned ) && $assigned ? array_values( $assigned ) : self::emails( $zone );
 	}
 
 	/**
@@ -129,11 +167,20 @@ final class Zones {
 				$out[] = (string) $zone;
 			}
 		}
+		// Quien atiende un centro ve también la zona de ese centro.
+		foreach ( self::centre_staff() as $code => $emails ) {
+			$zone = in_array( $email, (array) $emails, true ) ? self::of_centre( (string) $code ) : '';
+			if ( '' !== $zone && ! in_array( $zone, $out, true ) ) {
+				$out[] = $zone;
+			}
+		}
 		return $out;
 	}
 
 	/**
 	 * Split a pasted list into pairs: one per line, separated by «;», tab or «,».
+	 *
+	 * Lo que sigue a «#» es un comentario y no cuenta.
 	 *
 	 * @param string $text Pasted text.
 	 * @return array<int, array{0:string, 1:string}>
@@ -141,7 +188,8 @@ final class Zones {
 	private static function pairs( string $text ): array {
 		$out = array();
 		foreach ( preg_split( '/\R/', $text ) as $line ) {
-			$parts = preg_split( '/\s*[;\t,]\s*/', trim( (string) $line ), 2 );
+			$line  = explode( '#', (string) $line, 2 )[0];
+			$parts = preg_split( '/\s*[;\t,]\s*/', trim( $line ), 2 );
 			if ( is_array( $parts ) && 2 === count( $parts ) && '' !== $parts[0] && '' !== trim( $parts[1] ) ) {
 				$out[] = array( $parts[0], trim( $parts[1] ) );
 			}
@@ -184,19 +232,77 @@ final class Zones {
 	}
 
 	/**
-	 * Store both lists.
+	 * Read «code; email» lines.
 	 *
-	 * @param array<string, string>   $centres Code => zone.
-	 * @param array<string, string[]> $staff   Zone => emails.
-	 * @return void
+	 * @param string $text Pasted text.
+	 * @return array<string, string[]> Code => emails. Lines without an 8-digit code or a valid email are dropped.
 	 */
-	public static function save( array $centres, array $staff ): void {
-		update_option( self::OPTION_CENTRES, $centres, false );
-		update_option( self::OPTION_STAFF, $staff, false );
+	public static function parse_centre_staff( string $text ): array {
+		$out = array();
+		foreach ( self::pairs( $text ) as $pair ) {
+			$email = strtolower( sanitize_email( $pair[1] ) );
+			if ( preg_match( '/^\d{8}$/', $pair[0] ) && is_email( $email ) && ! in_array( $email, $out[ $pair[0] ] ?? array(), true ) ) {
+				$out[ $pair[0] ][] = $email;
+			}
+		}
+		return $out;
 	}
 
 	/**
-	 * The centres list as the text it was pasted from.
+	 * Store the lists, and the text they were pasted from.
+	 *
+	 * @param array<string, string>   $centres      Code => zone.
+	 * @param array<string, string[]> $staff        Zone => emails.
+	 * @param array<string, string[]> $centre_staff Code => emails.
+	 * @param array<string, string>   $texts        Form field => pasted text, comments included.
+	 * @return void
+	 */
+	public static function save( array $centres, array $staff, array $centre_staff = array(), array $texts = array() ): void {
+		update_option( self::OPTION_CENTRES, $centres, false );
+		update_option( self::OPTION_STAFF, $staff, false );
+		update_option( self::OPTION_CENTRE_STAFF, $centre_staff, false );
+		$texts = array_intersect_key( array_map( 'sanitize_textarea_field', array_map( 'strval', $texts ) ), array_flip( self::FIELDS ) );
+		if ( $texts ) {
+			update_option( self::OPTION_TEXTS, $texts, false );
+		} else {
+			delete_option( self::OPTION_TEXTS );
+		}
+	}
+
+	/**
+	 * A list as it was pasted, comments included; rebuilt from the data when there is no text.
+	 *
+	 * @param string $field Form field of the list.
+	 * @return string
+	 */
+	public static function text( string $field ): string {
+		$texts = get_option( self::OPTION_TEXTS, array() );
+		if ( is_array( $texts ) && isset( $texts[ $field ] ) ) {
+			return (string) $texts[ $field ];
+		}
+		if ( 'pse_staff' === $field ) {
+			return self::staff_text();
+		}
+		return 'pse_centre_staff' === $field ? self::centre_staff_text() : self::centres_text();
+	}
+
+	/**
+	 * The centre staff list, rebuilt from the data.
+	 *
+	 * @return string
+	 */
+	public static function centre_staff_text(): string {
+		$lines = array();
+		foreach ( self::centre_staff() as $code => $emails ) {
+			foreach ( (array) $emails as $email ) {
+				$lines[] = $code . '; ' . $email;
+			}
+		}
+		return implode( "\n", $lines );
+	}
+
+	/**
+	 * The centres list, rebuilt from the data.
 	 *
 	 * @return string
 	 */
@@ -209,7 +315,7 @@ final class Zones {
 	}
 
 	/**
-	 * The staff list as the text it was pasted from.
+	 * The staff list, rebuilt from the data.
 	 *
 	 * @return string
 	 */

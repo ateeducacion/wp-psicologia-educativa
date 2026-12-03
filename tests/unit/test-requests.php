@@ -428,6 +428,61 @@ class Test_Requests extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Si el centro tiene profesional asignado, el aviso le llega solo a él, no a toda la zona (ADR-0011).
+	 */
+	public function test_the_notice_goes_only_to_whoever_attends_the_centre() {
+		Zones::save(
+			Zones::centres(),
+			array( 'Zona 1' => array( 'uno@example.org', 'otro@example.org' ) ),
+			Zones::parse_centre_staff( "90000001; Uno@Example.org # IES Ejemplo Norte\n90000002; no-es-un-correo\n" )
+		);
+		reset_phpmailer_instance();
+
+		$id   = Requests::create( $this->user( 'pse_school_head', '90000001' ), 'other', 'individual', 'authorized' );
+		$sent = tests_retrieve_phpmailer_instance()->get_sent();
+
+		$this->assertNotFalse( $sent );
+		$this->assertSame( array( 'uno@example.org' ), array_column( $sent->to, 0 ), 'no llega a la otra profesional de la zona' );
+		$this->assertSame( array( 'uno@example.org' ), Mailer::message( $id )['to'] );
+		$this->assertSame( array( 'uno@example.org', 'otro@example.org' ), Zones::recipients( '90000099', 'Zona 1' ), 'sin profesional asignado, a toda la zona' );
+	}
+
+	/**
+	 * Quien atiende un centro ve la zona de ese centro aunque no esté en la lista de la zona.
+	 */
+	public function test_whoever_attends_a_centre_attends_its_zone() {
+		Zones::save( Zones::centres(), array(), array( '90000006' => array( 'centro@example.org' ) ) );
+		$this->assertSame( array( 'Zona 3' ), Zones::of_email( 'centro@example.org' ) );
+		$this->assertSame( array(), Zones::of_email( 'nadie@example.org' ) );
+	}
+
+	/**
+	 * Las listas admiten comentarios tras «#» y se guardan tal como se pegaron.
+	 */
+	public function test_the_lists_keep_their_comments() {
+		$text = "# EOEP Norte\n90000001; Zona 1 # el catálogo no lo dice\n#90000002; Zona 9\n";
+		$this->assertSame( array( '90000001' => 'Zona 1' ), Zones::parse_centres( $text ) );
+		$this->assertSame( array( 'Zona 1' => array( 'uno@example.org' ) ), Zones::parse_staff( "Zona 1; uno@example.org # mañanas\n" ) );
+
+		Zones::save(
+			Zones::parse_centres( $text ),
+			array(),
+			array(),
+			array(
+				'pse_centres' => $text,
+				'otro_campo'  => 'x',
+			)
+		);
+		$this->assertSame( trim( $text ), Zones::text( 'pse_centres' ) );
+		$this->assertSame( '', Zones::text( 'pse_staff' ), 'el texto de una lista no guardada sale vacío' );
+		$this->assertArrayNotHasKey( 'otro_campo', get_option( Zones::OPTION_TEXTS ) );
+
+		Zones::save( array( '90000001' => 'Zona 1' ), array(), array( '90000001' => array( 'uno@example.org' ) ) );
+		$this->assertSame( '90000001; Zona 1', Zones::text( 'pse_centres' ), 'sin texto guardado, se rehace de los datos' );
+		$this->assertSame( '90000001; uno@example.org', Zones::text( 'pse_centre_staff' ) );
+	}
+
+	/**
 	 * Una zona sin nadie no envía nada.
 	 */
 	public function test_a_zone_without_staff_sends_nothing() {

@@ -8,6 +8,16 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
+## [0.3.0] — 2026-12-03
+
+### Cambiado
+
+- **El aviso va a quien atiende el centro**: en «Zonas» hay una tercera lista, «Profesional de cada centro» (código del centro; correo). El aviso de una solicitud llega solo a quien atiende ese centro y, si el centro no está en la lista, a toda su zona, como hasta ahora. Quien figura en ella ve las solicitudes de la zona de sus centros y recibe el perfil de psicología (ADR-0011)
+
+### Añadido
+
+- **Comentarios en las listas de «Zonas»**: lo que va tras # no cuenta y se conserva al guardar, para agrupar por equipo o anotar algo (ADR-0011)
+
 ## [0.2.2] — 2026-12-01
 
 ### Añadido

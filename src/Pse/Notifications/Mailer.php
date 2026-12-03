@@ -1,6 +1,6 @@
 <?php
 /**
- * The notice a new request sends to whoever attends its zone.
+ * The notice a new request sends to whoever attends its centre.
  *
  * @package Pse
  */
@@ -13,6 +13,8 @@ use Pse\PostType\Requests;
 /**
  * El correo dice que hay una solicitud, de qué centro y con qué número, y
  * nada más: el asunto se consulta dentro del aplicativo, con sesión (ADR-0006).
+ * Va a quien atiende el centro y, si el centro no tiene a nadie asignado, a
+ * toda su zona (ADR-0011).
  */
 final class Mailer {
 
@@ -29,7 +31,7 @@ final class Mailer {
 	 * The message of a request.
 	 *
 	 * @param int $id Request ID.
-	 * @return array{to:string[], subject:string, body:string}|null Null when nobody attends the zone.
+	 * @return array{to:string[], subject:string, body:string}|null Null when nobody attends the centre or its zone.
 	 */
 	public static function message( int $id ): ?array {
 		$post = get_post( $id );
@@ -37,12 +39,12 @@ final class Mailer {
 			return null;
 		}
 		$row = Requests::row( $post );
-		$to  = Zones::emails( $row['zone'] );
+		$to  = Zones::recipients( $row['centre_code'], $row['zone'] );
 		if ( ! $to ) {
 			return null;
 		}
 		$centre = trim( $row['centre_name'] . ' (' . $row['centre_code'] . ')' );
-		$body   = "Ha entrado una nueva solicitud de intervención de un centro de su zona.\n\n"
+		$body   = "Ha entrado una nueva solicitud de intervención de un centro que usted atiende.\n\n"
 			. 'N.º de solicitud: ' . $row['number'] . "\n"
 			. 'Centro: ' . $centre . "\n"
 			. 'Fecha: ' . mysql2date( 'd/m/Y', $post->post_date ) . "\n\n"
