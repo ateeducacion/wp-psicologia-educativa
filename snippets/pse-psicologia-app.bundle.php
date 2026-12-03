@@ -6,7 +6,7 @@
  * Priority: 15
  *
  * @package Pse
- * @version 0.2.2
+ * @version 0.3.0
  */
 
 // phpcs:disable
@@ -1106,12 +1106,25 @@ namespace Pse\Centre;
 
 
 
+
+
+
+
 if ( ! class_exists( 'Pse\Centre\Zones', false ) ) {
 final class Zones {
 
 	public const OPTION_CENTRES = 'pse_centre_zones';
 
 	public const OPTION_STAFF = 'pse_zone_staff';
+
+	public const OPTION_CENTRE_STAFF = 'pse_centre_staff';
+
+	public const OPTION_TEXTS = 'pse_zone_lists_text';
+
+
+
+
+	public const FIELDS = array( 'pse_centres', 'pse_staff', 'pse_centre_staff' );
 
 
 
@@ -1131,6 +1144,31 @@ final class Zones {
 	public static function staff(): array {
 		$raw = get_option( self::OPTION_STAFF, array() );
 		return is_array( $raw ) ? $raw : array();
+	}
+
+
+
+
+
+
+	public static function centre_staff(): array {
+		$raw = get_option( self::OPTION_CENTRE_STAFF, array() );
+		return is_array( $raw ) ? $raw : array();
+	}
+
+
+
+
+
+
+
+
+
+
+
+	public static function recipients( string $code, string $zone ): array {
+		$assigned = self::centre_staff()[ trim( $code ) ] ?? array();
+		return is_array( $assigned ) && $assigned ? array_values( $assigned ) : self::emails( $zone );
 	}
 
 
@@ -1222,8 +1260,17 @@ final class Zones {
 				$out[] = (string) $zone;
 			}
 		}
+
+		foreach ( self::centre_staff() as $code => $emails ) {
+			$zone = in_array( $email, (array) $emails, true ) ? self::of_centre( (string) $code ) : '';
+			if ( '' !== $zone && ! in_array( $zone, $out, true ) ) {
+				$out[] = $zone;
+			}
+		}
 		return $out;
 	}
+
+
 
 
 
@@ -1234,7 +1281,8 @@ final class Zones {
 	private static function pairs( string $text ): array {
 		$out = array();
 		foreach ( preg_split( '/\R/', $text ) as $line ) {
-			$parts = preg_split( '/\s*[;\t,]\s*/', trim( (string) $line ), 2 );
+			$line  = explode( '#', (string) $line, 2 )[0];
+			$parts = preg_split( '/\s*[;\t,]\s*/', trim( $line ), 2 );
 			if ( is_array( $parts ) && 2 === count( $parts ) && '' !== $parts[0] && '' !== trim( $parts[1] ) ) {
 				$out[] = array( $parts[0], trim( $parts[1] ) );
 			}
@@ -1282,10 +1330,68 @@ final class Zones {
 
 
 
+	public static function parse_centre_staff( string $text ): array {
+		$out = array();
+		foreach ( self::pairs( $text ) as $pair ) {
+			$email = strtolower( sanitize_email( $pair[1] ) );
+			if ( preg_match( '/^\d{8}$/', $pair[0] ) && is_email( $email ) && ! in_array( $email, $out[ $pair[0] ] ?? array(), true ) ) {
+				$out[ $pair[0] ][] = $email;
+			}
+		}
+		return $out;
+	}
 
-	public static function save( array $centres, array $staff ): void {
+
+
+
+
+
+
+
+
+
+	public static function save( array $centres, array $staff, array $centre_staff = array(), array $texts = array() ): void {
 		update_option( self::OPTION_CENTRES, $centres, false );
 		update_option( self::OPTION_STAFF, $staff, false );
+		update_option( self::OPTION_CENTRE_STAFF, $centre_staff, false );
+		$texts = array_intersect_key( array_map( 'sanitize_textarea_field', array_map( 'strval', $texts ) ), array_flip( self::FIELDS ) );
+		if ( $texts ) {
+			update_option( self::OPTION_TEXTS, $texts, false );
+		} else {
+			delete_option( self::OPTION_TEXTS );
+		}
+	}
+
+
+
+
+
+
+
+	public static function text( string $field ): string {
+		$texts = get_option( self::OPTION_TEXTS, array() );
+		if ( is_array( $texts ) && isset( $texts[ $field ] ) ) {
+			return (string) $texts[ $field ];
+		}
+		if ( 'pse_staff' === $field ) {
+			return self::staff_text();
+		}
+		return 'pse_centre_staff' === $field ? self::centre_staff_text() : self::centres_text();
+	}
+
+
+
+
+
+
+	public static function centre_staff_text(): string {
+		$lines = array();
+		foreach ( self::centre_staff() as $code => $emails ) {
+			foreach ( (array) $emails as $email ) {
+				$lines[] = $code . '; ' . $email;
+			}
+		}
+		return implode( "\n", $lines );
 	}
 
 
@@ -1891,6 +1997,8 @@ use Pse\PostType\Requests;
 
 
 
+
+
 if ( ! class_exists( 'Pse\Notifications\Mailer', false ) ) {
 final class Mailer {
 
@@ -1915,12 +2023,12 @@ final class Mailer {
 			return null;
 		}
 		$row = Requests::row( $post );
-		$to  = Zones::emails( $row['zone'] );
+		$to  = Zones::recipients( $row['centre_code'], $row['zone'] );
 		if ( ! $to ) {
 			return null;
 		}
 		$centre = trim( $row['centre_name'] . ' (' . $row['centre_code'] . ')' );
-		$body   = "Ha entrado una nueva solicitud de intervención de un centro de su zona.\n\n"
+		$body   = "Ha entrado una nueva solicitud de intervención de un centro que usted atiende.\n\n"
 			. 'N.º de solicitud: ' . $row['number'] . "\n"
 			. 'Centro: ' . $centre . "\n"
 			. 'Fecha: ' . mysql2date( 'd/m/Y', $post->post_date ) . "\n\n"
@@ -2126,7 +2234,16 @@ final class Actions {
 		if ( ! current_user_can( Access::CAP_ZONES ) ) {
 			return Screen::url( array( Screen::ARG_NOTICE => 'denied' ) );
 		}
-		Zones::save( Zones::parse_centres( self::posted( 'pse_centres' ) ), Zones::parse_staff( self::posted( 'pse_staff' ) ) );
+		$texts = array();
+		foreach ( Zones::FIELDS as $field ) {
+			$texts[ $field ] = self::posted( $field );
+		}
+		Zones::save(
+			Zones::parse_centres( $texts['pse_centres'] ),
+			Zones::parse_staff( $texts['pse_staff'] ),
+			Zones::parse_centre_staff( $texts['pse_centre_staff'] ),
+			$texts
+		);
 		return Screen::url(
 			array(
 				Screen::ARG_TAB    => 'zones',
@@ -2425,7 +2542,7 @@ final class Views {
 		$created = get_post( absint( Screen::arg( 'pse_created' ) ) );
 		if ( $created instanceof \WP_Post && Access::can_view( $created ) ) {
 			$row   = Requests::row( $created );
-			$told  = Zones::emails( $row['zone'] ) ? 'Se ha avisado por correo al profesional de su zona, que se pondrá en contacto con el centro.' : 'Queda registrada y a la vista de la coordinación.';
+			$told  = Zones::recipients( $row['centre_code'], $row['zone'] ) ? 'Se ha avisado por correo al profesional que atiende el centro, que se pondrá en contacto con ustedes.' : 'Queda registrada y a la vista de la coordinación.';
 			$body .= '<div class="alert alert-success" role="status"><strong>' . esc_html( 'Solicitud n.º ' . $row['number'] . ' registrada.' ) . '</strong> ' . esc_html( $told ) . '</div>';
 		}
 		$body .= self::table( $query->posts, array( 'number', 'date', 'subject', 'scope', 'status' ) );
@@ -2634,21 +2751,23 @@ final class Views {
 
 	private static function zones(): array {
 		$body  = '<form method="post" action="' . esc_url( home_url( '/' ) ) . '">' . Actions::fields( 'zones' ) . '<div class="row g-3">';
+		$body .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-staff">Profesionales de cada zona</label></h2><p class="form-text">Una línea por profesional: la zona, punto y coma y su correo, el de la cuenta con la que entra. Ve las solicitudes de toda la zona.</p>';
+		$body .= '<textarea class="form-control font-monospace" id="pse-staff" name="pse_staff" rows="14" placeholder="Zona 1; profesional@example.org">' . esc_textarea( Zones::text( 'pse_staff' ) ) . '</textarea></div></div>';
+		$body .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-centre-staff">Profesional de cada centro</label></h2><p class="form-text">Una línea por centro y profesional: código del centro, punto y coma y su correo. El aviso de una solicitud llega solo a quien atiende el centro; si el centro no está aquí, llega a toda su zona.</p>';
+		$body .= '<textarea class="form-control font-monospace" id="pse-centre-staff" name="pse_centre_staff" rows="14" placeholder="90000001; profesional@example.org">' . esc_textarea( Zones::text( 'pse_centre_staff' ) ) . '</textarea></div></div>';
 		$body .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-centres">Centros con otra zona</label></h2><p class="form-text">La zona de cada centro sale del catálogo de centros. Aquí solo van los que no la tienen o la tienen distinta. Una línea por centro: código del centro, punto y coma y la zona.</p>';
-		$body .= '<textarea class="form-control font-monospace" id="pse-centres" name="pse_centres" rows="14" placeholder="90000001; Zona 1">' . esc_textarea( Zones::centres_text() ) . '</textarea></div></div>';
-		$body .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-staff">Profesionales de cada zona</label></h2><p class="form-text">Una línea por profesional: la zona, punto y coma y su correo. Es el correo al que llega el aviso y el de la cuenta con la que entra.</p>';
-		$body .= '<textarea class="form-control font-monospace" id="pse-staff" name="pse_staff" rows="14" placeholder="Zona 1; profesional@example.org">' . esc_textarea( Zones::staff_text() ) . '</textarea></div></div>';
+		$body .= '<textarea class="form-control font-monospace" id="pse-centres" name="pse_centres" rows="14" placeholder="90000001; Zona 1">' . esc_textarea( Zones::text( 'pse_centres' ) ) . '</textarea></div></div>';
 		$body .= '</div><button class="btn btn-primary pse-btn mt-3" type="submit">Guardar las zonas</button></form>';
 		$known = Zones::from_catalogue();
 		sort( $known, SORT_NATURAL | SORT_FLAG_CASE );
-		$body .= '<p class="pse-note">La zona se puede escribir por su nombre o por el código de su equipo. Las líneas sin un código de ocho cifras o sin un correo válido se descartan al guardar. Cambiar el reparto no mueve las solicitudes ya registradas.</p>';
+		$body .= '<p class="pse-note">La zona se puede escribir por su nombre o por el código de su equipo. Lo que va tras # es un comentario y se conserva: sirve para agrupar por equipo o anotar algo (# EOEP Norte). Las líneas sin un código de ocho cifras o sin un correo válido no cuentan. Cambiar el reparto no mueve las solicitudes ya registradas.</p>';
 		if ( $known ) {
 			$body .= '<details class="pse-note"><summary>' . esc_html( 'Zonas del catálogo de centros (' . count( $known ) . ')' ) . '</summary><p>' . esc_html( implode( ' · ', $known ) ) . '</p></details>';
 		}
 		return array(
 			'tab'      => 'zones',
 			'title'    => Screen::TITLES['zones'],
-			'subtitle' => 'Quién atiende cada zona, y los centros cuya zona no dice el catálogo.',
+			'subtitle' => 'Quién atiende cada zona y cada centro, y los centros cuya zona no dice el catálogo.',
 			'body'     => $body,
 		);
 	}

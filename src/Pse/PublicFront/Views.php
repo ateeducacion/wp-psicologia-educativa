@@ -285,7 +285,7 @@ final class Views {
 		$created = get_post( absint( Screen::arg( 'pse_created' ) ) );
 		if ( $created instanceof \WP_Post && Access::can_view( $created ) ) {
 			$row   = Requests::row( $created );
-			$told  = Zones::emails( $row['zone'] ) ? 'Se ha avisado por correo al profesional de su zona, que se pondrá en contacto con el centro.' : 'Queda registrada y a la vista de la coordinación.';
+			$told  = Zones::recipients( $row['centre_code'], $row['zone'] ) ? 'Se ha avisado por correo al profesional que atiende el centro, que se pondrá en contacto con ustedes.' : 'Queda registrada y a la vista de la coordinación.';
 			$body .= '<div class="alert alert-success" role="status"><strong>' . esc_html( 'Solicitud n.º ' . $row['number'] . ' registrada.' ) . '</strong> ' . esc_html( $told ) . '</div>';
 		}
 		$body .= self::table( $query->posts, array( 'number', 'date', 'subject', 'scope', 'status' ) );
@@ -488,27 +488,29 @@ final class Views {
 	}
 
 	/**
-	 * The two lists that say where each request goes and who sees it.
+	 * The three lists that say where each request goes and who sees it.
 	 *
 	 * @return array<string, string>
 	 */
 	private static function zones(): array {
 		$body  = '<form method="post" action="' . esc_url( home_url( '/' ) ) . '">' . Actions::fields( 'zones' ) . '<div class="row g-3">';
+		$body .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-staff">Profesionales de cada zona</label></h2><p class="form-text">Una línea por profesional: la zona, punto y coma y su correo, el de la cuenta con la que entra. Ve las solicitudes de toda la zona.</p>';
+		$body .= '<textarea class="form-control font-monospace" id="pse-staff" name="pse_staff" rows="14" placeholder="Zona 1; profesional@example.org">' . esc_textarea( Zones::text( 'pse_staff' ) ) . '</textarea></div></div>';
+		$body .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-centre-staff">Profesional de cada centro</label></h2><p class="form-text">Una línea por centro y profesional: código del centro, punto y coma y su correo. El aviso de una solicitud llega solo a quien atiende el centro; si el centro no está aquí, llega a toda su zona.</p>';
+		$body .= '<textarea class="form-control font-monospace" id="pse-centre-staff" name="pse_centre_staff" rows="14" placeholder="90000001; profesional@example.org">' . esc_textarea( Zones::text( 'pse_centre_staff' ) ) . '</textarea></div></div>';
 		$body .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-centres">Centros con otra zona</label></h2><p class="form-text">La zona de cada centro sale del catálogo de centros. Aquí solo van los que no la tienen o la tienen distinta. Una línea por centro: código del centro, punto y coma y la zona.</p>';
-		$body .= '<textarea class="form-control font-monospace" id="pse-centres" name="pse_centres" rows="14" placeholder="90000001; Zona 1">' . esc_textarea( Zones::centres_text() ) . '</textarea></div></div>';
-		$body .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-staff">Profesionales de cada zona</label></h2><p class="form-text">Una línea por profesional: la zona, punto y coma y su correo. Es el correo al que llega el aviso y el de la cuenta con la que entra.</p>';
-		$body .= '<textarea class="form-control font-monospace" id="pse-staff" name="pse_staff" rows="14" placeholder="Zona 1; profesional@example.org">' . esc_textarea( Zones::staff_text() ) . '</textarea></div></div>';
+		$body .= '<textarea class="form-control font-monospace" id="pse-centres" name="pse_centres" rows="14" placeholder="90000001; Zona 1">' . esc_textarea( Zones::text( 'pse_centres' ) ) . '</textarea></div></div>';
 		$body .= '</div><button class="btn btn-primary pse-btn mt-3" type="submit">Guardar las zonas</button></form>';
 		$known = Zones::from_catalogue();
 		sort( $known, SORT_NATURAL | SORT_FLAG_CASE );
-		$body .= '<p class="pse-note">La zona se puede escribir por su nombre o por el código de su equipo. Las líneas sin un código de ocho cifras o sin un correo válido se descartan al guardar. Cambiar el reparto no mueve las solicitudes ya registradas.</p>';
+		$body .= '<p class="pse-note">La zona se puede escribir por su nombre o por el código de su equipo. Lo que va tras # es un comentario y se conserva: sirve para agrupar por equipo o anotar algo (# EOEP Norte). Las líneas sin un código de ocho cifras o sin un correo válido no cuentan. Cambiar el reparto no mueve las solicitudes ya registradas.</p>';
 		if ( $known ) {
 			$body .= '<details class="pse-note"><summary>' . esc_html( 'Zonas del catálogo de centros (' . count( $known ) . ')' ) . '</summary><p>' . esc_html( implode( ' · ', $known ) ) . '</p></details>';
 		}
 		return array(
 			'tab'      => 'zones',
 			'title'    => Screen::TITLES['zones'],
-			'subtitle' => 'Quién atiende cada zona, y los centros cuya zona no dice el catálogo.',
+			'subtitle' => 'Quién atiende cada zona y cada centro, y los centros cuya zona no dice el catálogo.',
 			'body'     => $body,
 		);
 	}

@@ -36,3 +36,4 @@ encargo y la maqueta— es de quien despliega y vive en `.local/`.
 | [ADR-0008](ADR-0008-lo-del-sitio-va-en-el-sitio-y-lo-de-la-persona-en-su-cuenta.md) | Lo del sitio va en el sitio, y lo de la persona en su cuenta | Aceptada |
 | [ADR-0009](ADR-0009-la-solicitud-dice-el-tipo-y-si-hay-autorizacion.md) | La solicitud dice el tipo de intervención y si hay autorización | Propuesta |
 | [ADR-0010](ADR-0010-el-listado-de-zonas-da-el-perfil-y-la-cuenta-del-centro-no-solicita.md) | El listado de zonas da el perfil, y la cuenta del centro no solicita | Propuesta |
+| [ADR-0011](ADR-0011-el-aviso-va-a-quien-atiende-el-centro.md) | El aviso va a quien atiende el centro, y las listas admiten comentarios | Propuesta |

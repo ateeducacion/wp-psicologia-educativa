@@ -108,7 +108,7 @@ final class Actions {
 	}
 
 	/**
-	 * The coordination pastes the two zone lists.
+	 * The coordination pastes the three zone lists.
 	 *
 	 * @return string
 	 */
@@ -116,7 +116,16 @@ final class Actions {
 		if ( ! current_user_can( Access::CAP_ZONES ) ) {
 			return Screen::url( array( Screen::ARG_NOTICE => 'denied' ) );
 		}
-		Zones::save( Zones::parse_centres( self::posted( 'pse_centres' ) ), Zones::parse_staff( self::posted( 'pse_staff' ) ) );
+		$texts = array();
+		foreach ( Zones::FIELDS as $field ) {
+			$texts[ $field ] = self::posted( $field );
+		}
+		Zones::save(
+			Zones::parse_centres( $texts['pse_centres'] ),
+			Zones::parse_staff( $texts['pse_staff'] ),
+			Zones::parse_centre_staff( $texts['pse_centre_staff'] ),
+			$texts
+		);
 		return Screen::url(
 			array(
 				Screen::ARG_TAB    => 'zones',

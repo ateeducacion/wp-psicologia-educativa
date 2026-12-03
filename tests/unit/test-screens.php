@@ -479,13 +479,19 @@ class Test_Screens extends WP_UnitTestCase {
 		$this->assertStringContainsString( '>90000001; Zona 1</textarea>', $body );
 		$this->assertStringContainsString( '>Zona 1; uno@example.org</textarea>', $body );
 
+		$this->assertStringContainsString( 'name="pse_centre_staff"', $body );
+
 		$fields = array(
-			'pse_centres' => "90000001; Zona Norte\n90000002; Zona Sur",
-			'pse_staff'   => 'Zona Norte; norte@example.org',
+			'pse_centres'      => "90000001; Zona Norte\n90000002; Zona Sur",
+			'pse_staff'        => "# EOEP Norte\nZona Norte; norte@example.org",
+			'pse_centre_staff' => '90000002; sur@example.org # IES Ejemplo Sur',
 		);
 		$this->assertStringContainsString( 'pse_notice=saved', $this->post( 'zones', $fields ) );
 		$this->assertSame( 'Zona Sur', Zones::of_centre( '90000002' ) );
 		$this->assertSame( array( 'norte@example.org' ), Zones::emails( 'Zona Norte' ) );
+		$this->assertSame( array( 'sur@example.org' ), Zones::recipients( '90000002', 'Zona Sur' ) );
+		$_POST = array();
+		$this->assertStringContainsString( "># EOEP Norte\nZona Norte; norte@example.org</textarea>", Views::screen( 'zones' )['body'], 'el comentario se conserva' );
 
 		$catalogue             = CentreCatalogue::all();
 		$catalogue['90000001'] = array( 'eoep' => '90000101' ) + $catalogue['90000001'];
