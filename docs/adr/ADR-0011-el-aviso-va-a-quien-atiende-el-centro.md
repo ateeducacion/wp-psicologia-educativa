@@ -105,3 +105,27 @@ texto guardado, la lista se rehace a partir de los datos, como antes.
   quien ya no lo atiende. La solicitud sigue a la vista de toda la zona.
 - Un `#` dentro de una línea corta lo que sigue; ni los códigos ni los correos
   lo llevan.
+
+## Adenda — 2026-12-04
+
+La decisión decía que `Zones::of_email()` suma la zona de los centros que
+atiende cada correo. No tuvo en cuenta que el reparto por centro puede dar a una
+profesional un centro de **otro** equipo, que atiende por cercanía. Con la suma,
+esa persona veía todas las solicitudes del otro equipo, y podía cambiar su
+estado, aunque solo tuviera asignado uno de sus centros. Lo comunicó una de las
+profesionales afectadas y se comprobó entrando con su cuenta.
+
+Lo que cambia (versión 0.3.1):
+
+- `Zones::of_email()` devuelve solo las zonas de la lista «zona; correo».
+- `Zones::centres_of_email()` devuelve los centros de «Profesional de cada
+  centro», **sueltos**: un centro asignado da ese centro, no su zona.
+- «Solicitudes de mi zona» y el permiso de atender (`Access::attends()`) miran
+  las dos cosas: la zona de la solicitud o su centro (`Requests::query()` con
+  `centres`).
+- El perfil y el permiso de atender salen de cualquiera de las dos listas
+  (`Zones::listed()`), como hasta ahora.
+
+Quien solo figura en la lista por centro ve ya solo sus centros, no la zona
+entera. Dentro de un equipo nada cambia: quien está en la lista de la zona sigue
+viendo todas sus solicitudes y puede cubrir una ausencia.
