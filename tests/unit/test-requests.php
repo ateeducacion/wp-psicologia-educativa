@@ -448,12 +448,66 @@ class Test_Requests extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Quien atiende un centro ve la zona de ese centro aunque no esté en la lista de la zona.
+	 * Un centro asignado fuera de la zona deja ver y atender ese centro, no la zona entera de ese centro.
 	 */
-	public function test_whoever_attends_a_centre_attends_its_zone() {
+	public function test_a_centre_outside_the_zone_shows_that_centre_and_not_its_zone() {
+		Zones::save(
+			array(
+				'90000001' => 'Zona 1',
+				'90000006' => 'Zona 3',
+				'90000007' => 'Zona 3',
+			),
+			array(
+				'Zona 1' => array( 'uno@example.org' ),
+				'Zona 3' => array( 'tres@example.org' ),
+			),
+			array( '90000006' => array( 'uno@example.org' ) )
+		);
+		$own     = get_post( Requests::create( $this->user( 'pse_school_head', '90000001' ), 'distress', 'individual', 'authorized' ) );
+		$centre  = get_post( Requests::create( $this->user( 'pse_school_head', '90000006' ), 'distress', 'individual', 'authorized' ) );
+		$foreign = get_post( Requests::create( $this->user( 'pse_school_head', '90000007' ), 'distress', 'individual', 'authorized' ) );
+		$psy     = $this->user( 'pse_psychologist', '', 'uno@example.org' );
+
+		$this->assertSame( array( 'Zona 1' ), Zones::of_email( 'uno@example.org' ), 'la zona del centro asignado no se suma' );
+		$this->assertSame( array( '90000006' ), Zones::centres_of_email( 'uno@example.org' ) );
+		$this->assertTrue( Access::can_set_status( $own, $psy ) );
+		$this->assertTrue( Access::can_set_status( $centre, $psy ) );
+		$this->assertFalse( Access::can_view( $foreign, $psy ), 'otro centro de la zona ajena' );
+		$this->assertFalse( Access::can_set_status( $foreign, $psy ) );
+
+		$ids = wp_list_pluck(
+			Requests::query(
+				array(
+					'zones'   => Access::zones( $psy ),
+					'centres' => Access::centres( $psy ),
+				)
+			)->posts,
+			'ID'
+		);
+		sort( $ids );
+		$this->assertSame( array( $own->ID, $centre->ID ), $ids );
+		$this->assertSame(
+			0,
+			Requests::query(
+				array(
+					'zones'   => array(),
+					'centres' => array(),
+				)
+			)->found_posts,
+			'sin alcance no ve nada'
+		);
+	}
+
+	/**
+	 * Quien solo está en la lista por centro atiende sus centros, sin zona.
+	 */
+	public function test_whoever_only_attends_a_centre_attends_it() {
 		Zones::save( Zones::centres(), array(), array( '90000006' => array( 'centro@example.org' ) ) );
-		$this->assertSame( array( 'Zona 3' ), Zones::of_email( 'centro@example.org' ) );
-		$this->assertSame( array(), Zones::of_email( 'nadie@example.org' ) );
+		$this->assertSame( array(), Zones::of_email( 'centro@example.org' ) );
+		$this->assertSame( array( '90000006' ), Zones::centres_of_email( 'centro@example.org' ) );
+		$this->assertTrue( Zones::listed( 'centro@example.org' ) );
+		$this->assertFalse( Zones::listed( 'nadie@example.org' ) );
+		$this->assertTrue( user_can( $this->user( 'subscriber', '', 'centro@example.org' ), Access::CAP_ATTEND ) );
 	}
 
 	/**

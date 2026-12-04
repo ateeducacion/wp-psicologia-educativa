@@ -8,6 +8,12 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
+## [0.3.1] — 2026-12-04
+
+### Corregido
+
+- **Un centro asignado de otro equipo ya no abre ese equipo entero**: quien tiene en «Profesional de cada centro» un centro de otra zona ve y atiende las solicitudes de ese centro, no las de toda su zona. Su propia zona la sigue viendo entera (ADR-0011, adenda)
+
 ## [0.3.0] — 2026-12-03
 
 ### Cambiado

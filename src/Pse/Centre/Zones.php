@@ -167,14 +167,40 @@ final class Zones {
 				$out[] = (string) $zone;
 			}
 		}
-		// Quien atiende un centro ve también la zona de ese centro.
+		return $out;
+	}
+
+	/**
+	 * Centres an email attends one by one, from «Profesional de cada centro».
+	 *
+	 * Un centro asignado da ese centro, no su zona entera: quien tiene un
+	 * centro de otro equipo no ve las solicitudes del resto de ese equipo.
+	 *
+	 * @param string $email Email of the account.
+	 * @return string[] Centre codes.
+	 */
+	public static function centres_of_email( string $email ): array {
+		$email = strtolower( trim( $email ) );
+		$out   = array();
+		if ( '' === $email ) {
+			return $out;
+		}
 		foreach ( self::centre_staff() as $code => $emails ) {
-			$zone = in_array( $email, (array) $emails, true ) ? self::of_centre( (string) $code ) : '';
-			if ( '' !== $zone && ! in_array( $zone, $out, true ) ) {
-				$out[] = $zone;
+			if ( in_array( $email, (array) $emails, true ) ) {
+				$out[] = (string) $code;
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Whether an email attends anything: a zone or a centre.
+	 *
+	 * @param string $email Email of the account.
+	 * @return bool
+	 */
+	public static function listed( string $email ): bool {
+		return array() !== self::of_email( $email ) || array() !== self::centres_of_email( $email );
 	}
 
 	/**

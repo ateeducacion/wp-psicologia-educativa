@@ -6,7 +6,7 @@
  * Priority: 15
  *
  * @package Pse
- * @version 0.3.0
+ * @version 0.3.1
  */
 
 // phpcs:disable
@@ -1260,14 +1260,40 @@ final class Zones {
 				$out[] = (string) $zone;
 			}
 		}
+		return $out;
+	}
 
+
+
+
+
+
+
+
+
+
+	public static function centres_of_email( string $email ): array {
+		$email = strtolower( trim( $email ) );
+		$out   = array();
+		if ( '' === $email ) {
+			return $out;
+		}
 		foreach ( self::centre_staff() as $code => $emails ) {
-			$zone = in_array( $email, (array) $emails, true ) ? self::of_centre( (string) $code ) : '';
-			if ( '' !== $zone && ! in_array( $zone, $out, true ) ) {
-				$out[] = $zone;
+			if ( in_array( $email, (array) $emails, true ) ) {
+				$out[] = (string) $code;
 			}
 		}
 		return $out;
+	}
+
+
+
+
+
+
+
+	public static function listed( string $email ): bool {
+		return array() !== self::of_email( $email ) || array() !== self::centres_of_email( $email );
 	}
 
 
@@ -1516,7 +1542,7 @@ final class Access {
 
 
 	public static function attend_by_zones_list( array $allcaps, array $caps, array $args, \WP_User $user ): array {
-		if ( in_array( self::CAP_ATTEND, $caps, true ) && empty( $allcaps[ self::CAP_ATTEND ] ) && Zones::of_email( (string) $user->user_email ) ) {
+		if ( in_array( self::CAP_ATTEND, $caps, true ) && empty( $allcaps[ self::CAP_ATTEND ] ) && Zones::listed( (string) $user->user_email ) ) {
 			$allcaps[ self::CAP_ATTEND ] = true;
 		}
 		return $allcaps;
@@ -1540,7 +1566,7 @@ final class Access {
 			return;
 		}
 		$role    = 'pse_psychologist';
-		$in_list = array() !== Zones::of_email( (string) $user->user_email );
+		$in_list = Zones::listed( (string) $user->user_email );
 		$marked  = (bool) get_user_option( self::OPTION_ROLE_FROM_ZONES, $user->ID );
 		$has     = in_array( $role, (array) $user->roles, true );
 
@@ -1617,6 +1643,17 @@ final class Access {
 
 
 
+	public static function centres( int $user_id = 0 ): array {
+		$user = get_userdata( $user_id ? $user_id : get_current_user_id() );
+		return $user ? Zones::centres_of_email( (string) $user->user_email ) : array();
+	}
+
+
+
+
+
+
+
 
 	public static function can_view( \WP_Post $post, int $user_id = 0 ): bool {
 		$user_id = $user_id ? $user_id : get_current_user_id();
@@ -1658,8 +1695,13 @@ final class Access {
 
 
 	private static function attends( \WP_Post $post, int $user_id ): bool {
-		$zone = (string) get_post_meta( $post->ID, Requests::ZONE, true );
-		return user_can( $user_id, self::CAP_ATTEND ) && '' !== $zone && in_array( $zone, self::zones( $user_id ), true );
+		if ( ! user_can( $user_id, self::CAP_ATTEND ) ) {
+			return false;
+		}
+		$zone   = (string) get_post_meta( $post->ID, Requests::ZONE, true );
+		$centre = (string) get_post_meta( $post->ID, Requests::CENTRE_CODE, true );
+		return ( '' !== $zone && in_array( $zone, self::zones( $user_id ), true ) )
+			|| ( '' !== $centre && in_array( $centre, self::centres( $user_id ), true ) );
 	}
 }
 }
@@ -1907,11 +1949,20 @@ final class Requests {
 				'value' => '' !== $args['centre'] ? $args['centre'] : '-',
 			);
 		}
-		if ( isset( $args['zones'] ) ) {
+		if ( isset( $args['zones'] ) || isset( $args['centres'] ) ) {
+
 			$meta[] = array(
-				'key'     => self::ZONE,
-				'value'   => $args['zones'] ? array_values( $args['zones'] ) : array( '-' ),
-				'compare' => 'IN',
+				'relation' => 'OR',
+				array(
+					'key'     => self::ZONE,
+					'value'   => ! empty( $args['zones'] ) ? array_values( $args['zones'] ) : array( '-' ),
+					'compare' => 'IN',
+				),
+				array(
+					'key'     => self::CENTRE_CODE,
+					'value'   => ! empty( $args['centres'] ) ? array_values( $args['centres'] ) : array( '-' ),
+					'compare' => 'IN',
+				),
 			);
 		}
 		$filters = array(
@@ -2563,13 +2614,17 @@ final class Views {
 
 	private static function zone_list(): array {
 		$zones   = Access::zones();
+		$centres = Access::centres();
 		$filters = self::filters( array( 'status' ) );
-		$scope   = array( 'zones' => $zones ) + $filters;
+		$scope   = array(
+			'zones'   => $zones,
+			'centres' => $centres,
+		) + $filters;
 		$query   = Requests::query( $scope + array( 'paged' => absint( Screen::arg( 'pse_p' ) ) ) );
 		$status  = (string) ( $filters['status'] ?? '' );
 
 		$body = '';
-		if ( ! $zones ) {
+		if ( ! $zones && ! $centres ) {
 			$body .= '<div class="alert alert-warning">Su correo no figura en ninguna zona todavía. La coordinación asigna las zonas en «Zonas».</div>';
 		}
 		$body .= self::chips( 'zone', $scope, $status );
@@ -2581,7 +2636,7 @@ final class Views {
 				'pse_f_status'  => $status,
 			)
 		);
-		$body .= '<p class="pse-note">Solo ve las solicitudes de los centros de su zona. El resto de la información del caso se la solicita usted directamente al centro, fuera de este aplicativo.</p>';
+		$body .= '<p class="pse-note">Solo ve las solicitudes de los centros de su zona y de los que tenga asignados. El resto de la información del caso se la solicita usted directamente al centro, fuera de este aplicativo.</p>';
 		return array(
 			'tab'      => 'zone',
 			'title'    => Screen::TITLES['zone'],

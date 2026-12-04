@@ -225,11 +225,11 @@ final class Requests {
 	/**
 	 * Query requests.
 	 *
-	 * `centre` y `zones` son el alcance de quien mira y los pone la pantalla,
+	 * `centre`, `zones` y `centres` son el alcance de quien mira y los pone la pantalla,
 	 * no el visitante; el resto son los filtros del listado. Un alcance de
-	 * zonas vacío no devuelve nada.
+	 * zonas y de centros vacío no devuelve nada.
 	 *
-	 * @param array{centre?:string, zones?:string[], status?:string, subject?:string, scope?:string, zone?:string, municipality?:string, search?:string, paged?:int, per_page?:int} $args Scope and filters.
+	 * @param array{centre?:string, zones?:string[], centres?:string[], status?:string, subject?:string, scope?:string, zone?:string, municipality?:string, search?:string, paged?:int, per_page?:int} $args Scope and filters.
 	 * @return \WP_Query
 	 */
 	public static function query( array $args = array() ): \WP_Query {
@@ -240,11 +240,20 @@ final class Requests {
 				'value' => '' !== $args['centre'] ? $args['centre'] : '-',
 			);
 		}
-		if ( isset( $args['zones'] ) ) {
+		if ( isset( $args['zones'] ) || isset( $args['centres'] ) ) {
+			// Las zonas que atiende y, sueltos, los centros que tiene asignados fuera de ellas.
 			$meta[] = array(
-				'key'     => self::ZONE,
-				'value'   => $args['zones'] ? array_values( $args['zones'] ) : array( '-' ),
-				'compare' => 'IN',
+				'relation' => 'OR',
+				array(
+					'key'     => self::ZONE,
+					'value'   => ! empty( $args['zones'] ) ? array_values( $args['zones'] ) : array( '-' ),
+					'compare' => 'IN',
+				),
+				array(
+					'key'     => self::CENTRE_CODE,
+					'value'   => ! empty( $args['centres'] ) ? array_values( $args['centres'] ) : array( '-' ),
+					'compare' => 'IN',
+				),
 			);
 		}
 		$filters = array(

@@ -306,13 +306,17 @@ final class Views {
 	 */
 	private static function zone_list(): array {
 		$zones   = Access::zones();
+		$centres = Access::centres();
 		$filters = self::filters( array( 'status' ) );
-		$scope   = array( 'zones' => $zones ) + $filters;
+		$scope   = array(
+			'zones'   => $zones,
+			'centres' => $centres,
+		) + $filters;
 		$query   = Requests::query( $scope + array( 'paged' => absint( Screen::arg( 'pse_p' ) ) ) );
 		$status  = (string) ( $filters['status'] ?? '' );
 
 		$body = '';
-		if ( ! $zones ) {
+		if ( ! $zones && ! $centres ) {
 			$body .= '<div class="alert alert-warning">Su correo no figura en ninguna zona todavía. La coordinación asigna las zonas en «Zonas».</div>';
 		}
 		$body .= self::chips( 'zone', $scope, $status );
@@ -324,7 +328,7 @@ final class Views {
 				'pse_f_status'  => $status,
 			)
 		);
-		$body .= '<p class="pse-note">Solo ve las solicitudes de los centros de su zona. El resto de la información del caso se la solicita usted directamente al centro, fuera de este aplicativo.</p>';
+		$body .= '<p class="pse-note">Solo ve las solicitudes de los centros de su zona y de los que tenga asignados. El resto de la información del caso se la solicita usted directamente al centro, fuera de este aplicativo.</p>';
 		return array(
 			'tab'      => 'zone',
 			'title'    => Screen::TITLES['zone'],

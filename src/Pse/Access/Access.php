@@ -89,7 +89,7 @@ final class Access {
 	 * @return array<string, bool>
 	 */
 	public static function attend_by_zones_list( array $allcaps, array $caps, array $args, \WP_User $user ): array {
-		if ( in_array( self::CAP_ATTEND, $caps, true ) && empty( $allcaps[ self::CAP_ATTEND ] ) && Zones::of_email( (string) $user->user_email ) ) {
+		if ( in_array( self::CAP_ATTEND, $caps, true ) && empty( $allcaps[ self::CAP_ATTEND ] ) && Zones::listed( (string) $user->user_email ) ) {
 			$allcaps[ self::CAP_ATTEND ] = true;
 		}
 		return $allcaps;
@@ -113,7 +113,7 @@ final class Access {
 			return;
 		}
 		$role    = 'pse_psychologist';
-		$in_list = array() !== Zones::of_email( (string) $user->user_email );
+		$in_list = Zones::listed( (string) $user->user_email );
 		$marked  = (bool) get_user_option( self::OPTION_ROLE_FROM_ZONES, $user->ID );
 		$has     = in_array( $role, (array) $user->roles, true );
 
@@ -185,6 +185,17 @@ final class Access {
 	}
 
 	/**
+	 * Centres a user attends one by one, outside the zones list.
+	 *
+	 * @param int $user_id User; 0 is the current one.
+	 * @return string[] Centre codes.
+	 */
+	public static function centres( int $user_id = 0 ): array {
+		$user = get_userdata( $user_id ? $user_id : get_current_user_id() );
+		return $user ? Zones::centres_of_email( (string) $user->user_email ) : array();
+	}
+
+	/**
 	 * Whether a user may see a request.
 	 *
 	 * @param \WP_Post $post    Request.
@@ -231,7 +242,12 @@ final class Access {
 	 * @return bool
 	 */
 	private static function attends( \WP_Post $post, int $user_id ): bool {
-		$zone = (string) get_post_meta( $post->ID, Requests::ZONE, true );
-		return user_can( $user_id, self::CAP_ATTEND ) && '' !== $zone && in_array( $zone, self::zones( $user_id ), true );
+		if ( ! user_can( $user_id, self::CAP_ATTEND ) ) {
+			return false;
+		}
+		$zone   = (string) get_post_meta( $post->ID, Requests::ZONE, true );
+		$centre = (string) get_post_meta( $post->ID, Requests::CENTRE_CODE, true );
+		return ( '' !== $zone && in_array( $zone, self::zones( $user_id ), true ) )
+			|| ( '' !== $centre && in_array( $centre, self::centres( $user_id ), true ) );
 	}
 }
