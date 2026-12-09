@@ -8,6 +8,7 @@
 namespace Pse\PublicFront;
 
 use Pse\Access\Access;
+use Pse\Access\Requesters;
 use Pse\Centre\Zones;
 use Pse\PostType\Requests;
 
@@ -108,7 +109,7 @@ final class Actions {
 	}
 
 	/**
-	 * The coordination pastes the three zone lists.
+	 * The coordination pastes the zone lists and the list of authorised people.
 	 *
 	 * @return string
 	 */
@@ -126,6 +127,10 @@ final class Actions {
 			Zones::parse_centre_staff( $texts['pse_centre_staff'] ),
 			$texts
 		);
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- handle() verified the nonce.
+		if ( isset( $_POST[ Requesters::FIELD ] ) ) {
+			Requesters::save( self::posted( Requesters::FIELD ) );
+		}
 		return Screen::url(
 			array(
 				Screen::ARG_TAB    => 'zones',

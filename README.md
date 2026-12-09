@@ -58,6 +58,8 @@ aparte, que no se versiona:
 | `pse_centre_code_meta_key` | La meta de usuario con el código del centro |
 | `pse_subjects` | La lista de asuntos |
 | `pse_role_labels` | Cómo se llama cada perfil |
+| `pse_requester_keys` | Otras formas de nombrar una cuenta en «Personas autorizadas a solicitar» |
+| `pse_requester_account` | La cuenta que nombra una línea de esa lista, cuando no es su usuario ni su correo |
 
 El catálogo de centros se configura en «Ajustes → Centros educativos», y las
 zonas, en la pestaña «Zonas» del aplicativo.

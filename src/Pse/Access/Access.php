@@ -31,6 +31,11 @@ final class Access {
 	public const OPTION_ROLE_FROM_ZONES = 'pse_role_from_zones';
 
 	/**
+	 * User option marking that the list of authorised people gave the requester role.
+	 */
+	public const OPTION_ROLE_FROM_REQUESTERS = 'pse_role_from_requesters';
+
+	/**
 	 * Capabilities of each role.
 	 *
 	 * El filtro `pse_role_caps` deja a quien despliega dárselas a un rol que ya
@@ -96,6 +101,26 @@ final class Access {
 	}
 
 	/**
+	 * Let whoever is in the list of authorised people request, even without the role.
+	 *
+	 * Como con «Zonas»: el alta y la baja las hace la coordinación desde la
+	 * lista, sin pasar por Usuarios (ADR-0012). Solo solicitar, y por el centro
+	 * que dice la lista.
+	 *
+	 * @param array<string, bool> $allcaps Capabilities the user has.
+	 * @param string[]            $caps    Capabilities being checked.
+	 * @param array<int, mixed>   $args    Arguments of the check.
+	 * @param \WP_User            $user    User.
+	 * @return array<string, bool>
+	 */
+	public static function request_by_list( array $allcaps, array $caps, array $args, \WP_User $user ): array {
+		if ( in_array( self::CAP_REQUEST, $caps, true ) && empty( $allcaps[ self::CAP_REQUEST ] ) && '' !== Requesters::code_of( (int) $user->ID ) ) {
+			$allcaps[ self::CAP_REQUEST ] = true;
+		}
+		return $allcaps;
+	}
+
+	/**
 	 * Give the psychologist role to whoever is in the zones list, and take it
 	 * back when they leave it.
 	 *
@@ -109,22 +134,47 @@ final class Access {
 	 */
 	public static function sync_zone_role(): void {
 		$user = wp_get_current_user();
-		if ( ! $user->exists() ) {
-			return;
+		if ( $user->exists() ) {
+			self::sync_role( $user, 'pse_psychologist', Zones::listed( (string) $user->user_email ), self::OPTION_ROLE_FROM_ZONES );
 		}
-		$role    = 'pse_psychologist';
-		$in_list = Zones::listed( (string) $user->user_email );
-		$marked  = (bool) get_user_option( self::OPTION_ROLE_FROM_ZONES, $user->ID );
-		$has     = in_array( $role, (array) $user->roles, true );
+	}
+
+	/**
+	 * Give the requester role to whoever is in the list of authorised people,
+	 * and take it back when they leave it (ADR-0012).
+	 *
+	 * @return void
+	 */
+	public static function sync_requester_role(): void {
+		$user = wp_get_current_user();
+		if ( $user->exists() ) {
+			$in_list = '' !== Requesters::code_of( (int) $user->ID );
+			self::sync_role( $user, 'pse_school_head', $in_list, self::OPTION_ROLE_FROM_REQUESTERS );
+		}
+	}
+
+	/**
+	 * Add a role when a list names the account; remove it when it no longer
+	 * does, but only if the list gave it.
+	 *
+	 * @param \WP_User $user    User.
+	 * @param string   $role    Role slug.
+	 * @param bool     $in_list Whether the list names the account.
+	 * @param string   $option  User option marking that the list gave the role.
+	 * @return void
+	 */
+	private static function sync_role( \WP_User $user, string $role, bool $in_list, string $option ): void {
+		$marked = (bool) get_user_option( $option, $user->ID );
+		$has    = in_array( $role, (array) $user->roles, true );
 
 		if ( $in_list && ! $has ) {
 			$user->add_role( $role );
-			update_user_option( $user->ID, self::OPTION_ROLE_FROM_ZONES, 1 );
+			update_user_option( $user->ID, $option, 1 );
 		} elseif ( ! $in_list && $marked ) {
 			if ( $has ) {
 				$user->remove_role( $role );
 			}
-			delete_user_option( $user->ID, self::OPTION_ROLE_FROM_ZONES );
+			delete_user_option( $user->ID, $option );
 		}
 	}
 
@@ -162,6 +212,12 @@ final class Access {
 	 */
 	public static function centre_code( int $user_id = 0 ): string {
 		$user_id = $user_id ? $user_id : get_current_user_id();
+
+		// Manda la lista de personas autorizadas: quien delega dice por qué centro se solicita (ADR-0012).
+		$listed = Requesters::code_of( $user_id );
+		if ( '' !== $listed ) {
+			return $listed;
+		}
 
 		/**
 		 * Filters the user meta key that holds the centre code.

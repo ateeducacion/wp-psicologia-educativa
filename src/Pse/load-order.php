@@ -22,6 +22,7 @@ return array(
 	'Centre/CentreCatalogueSync.php',
 	'Centre/CentreSettings.php',
 	'Centre/Zones.php',
+	'Access/Requesters.php',
 	'Access/Access.php',
 	'PostType/Requests.php',
 	'Notifications/Mailer.php',
