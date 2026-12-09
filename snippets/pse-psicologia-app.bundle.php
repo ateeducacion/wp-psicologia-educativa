@@ -6,7 +6,7 @@
  * Priority: 15
  *
  * @package Pse
- * @version 0.3.1
+ * @version 0.4.0
  */
 
 // phpcs:disable
@@ -1459,6 +1459,181 @@ final class Zones {
 
 namespace Pse\Access;
 
+
+
+
+
+
+
+
+if ( ! class_exists( 'Pse\Access\Requesters', false ) ) {
+final class Requesters {
+
+
+
+
+	public const OPTION = 'pse_requesters';
+
+
+
+
+	public const OPTION_TEXT = 'pse_requesters_text';
+
+
+
+
+	public const FIELD = 'pse_requesters';
+
+
+
+
+
+
+	public static function all(): array {
+		$raw = get_option( self::OPTION, array() );
+		return is_array( $raw ) ? $raw : array();
+	}
+
+
+
+
+
+
+
+	public static function line( string $line ): ?array {
+		$parts = preg_split( '/[;,\t ]+/', trim( explode( '#', $line, 2 )[0] ), -1, PREG_SPLIT_NO_EMPTY );
+		if ( ! is_array( $parts ) || 2 !== count( $parts ) ) {
+			return null;
+		}
+		$person = strtolower( $parts[0] );
+		if ( ! preg_match( '/^[a-z0-9._+-]+(@[a-z0-9.-]+\.[a-z]+)?$/', $person ) || ! preg_match( '/^\d{8}$/', $parts[1] ) ) {
+			return null;
+		}
+		return array( $person, $parts[1] );
+	}
+
+
+
+
+
+
+
+	public static function parse( string $text ): array {
+		$out = array();
+		foreach ( preg_split( '/\R/', $text ) as $line ) {
+			$pair = self::line( (string) $line );
+			if ( null !== $pair && ! isset( $out[ $pair[0] ] ) ) {
+				$out[ $pair[0] ] = $pair[1];
+			}
+		}
+		return $out;
+	}
+
+
+
+
+
+
+
+	public static function save( string $text ): void {
+		$text = sanitize_textarea_field( $text );
+		update_option( self::OPTION, self::parse( $text ), false );
+		update_option( self::OPTION_TEXT, $text, false );
+	}
+
+
+
+
+
+
+	public static function text(): string {
+		return (string) get_option( self::OPTION_TEXT, '' );
+	}
+
+
+
+
+
+
+
+	public static function keys( \WP_User $user ): array {
+		$keys = array( strtolower( (string) $user->user_login ), strtolower( (string) $user->user_email ) );
+
+
+
+
+
+
+
+
+
+
+		$keys = (array) apply_filters( 'pse_requester_keys', $keys, $user );
+		return array_values( array_filter( array_map( 'strtolower', array_map( 'strval', $keys ) ) ) );
+	}
+
+
+
+
+
+
+
+	public static function code_of( int $user_id = 0 ): string {
+		$list = self::all();
+		$user = $list ? get_userdata( $user_id ? $user_id : get_current_user_id() ) : false;
+		if ( ! $user ) {
+			return '';
+		}
+		foreach ( self::keys( $user ) as $key ) {
+			if ( isset( $list[ $key ] ) ) {
+				return (string) $list[ $key ];
+			}
+		}
+		return '';
+	}
+
+
+
+
+
+
+
+
+
+	public static function without_account(): array {
+		$out = array();
+		foreach ( array_keys( self::all() ) as $person ) {
+			$person = (string) $person;
+			$user   = get_user_by( 'login', $person );
+			if ( ! $user && is_email( $person ) ) {
+				$user = get_user_by( 'email', $person );
+			}
+
+
+
+
+
+
+
+			$user = apply_filters( 'pse_requester_account', $user, $person );
+			if ( ! $user instanceof \WP_User ) {
+				$out[] = $person;
+			}
+		}
+		return $out;
+	}
+}
+}
+
+
+
+
+
+
+
+
+namespace Pse\Access;
+
 use Pse\Centre\CentreCatalogue;
 use Pse\Centre\Zones;
 use Pse\PostType\Requests;
@@ -1482,6 +1657,11 @@ final class Access {
 
 
 	public const OPTION_ROLE_FROM_ZONES = 'pse_role_from_zones';
+
+
+
+
+	public const OPTION_ROLE_FROM_REQUESTERS = 'pse_role_from_requesters';
 
 
 
@@ -1560,24 +1740,69 @@ final class Access {
 
 
 
+
+	public static function request_by_list( array $allcaps, array $caps, array $args, \WP_User $user ): array {
+		if ( in_array( self::CAP_REQUEST, $caps, true ) && empty( $allcaps[ self::CAP_REQUEST ] ) && '' !== Requesters::code_of( (int) $user->ID ) ) {
+			$allcaps[ self::CAP_REQUEST ] = true;
+		}
+		return $allcaps;
+	}
+
+
+
+
+
+
+
+
+
+
+
+
+
 	public static function sync_zone_role(): void {
 		$user = wp_get_current_user();
-		if ( ! $user->exists() ) {
-			return;
+		if ( $user->exists() ) {
+			self::sync_role( $user, 'pse_psychologist', Zones::listed( (string) $user->user_email ), self::OPTION_ROLE_FROM_ZONES );
 		}
-		$role    = 'pse_psychologist';
-		$in_list = Zones::listed( (string) $user->user_email );
-		$marked  = (bool) get_user_option( self::OPTION_ROLE_FROM_ZONES, $user->ID );
-		$has     = in_array( $role, (array) $user->roles, true );
+	}
+
+
+
+
+
+
+
+	public static function sync_requester_role(): void {
+		$user = wp_get_current_user();
+		if ( $user->exists() ) {
+			$in_list = '' !== Requesters::code_of( (int) $user->ID );
+			self::sync_role( $user, 'pse_school_head', $in_list, self::OPTION_ROLE_FROM_REQUESTERS );
+		}
+	}
+
+
+
+
+
+
+
+
+
+
+
+	private static function sync_role( \WP_User $user, string $role, bool $in_list, string $option ): void {
+		$marked = (bool) get_user_option( $option, $user->ID );
+		$has    = in_array( $role, (array) $user->roles, true );
 
 		if ( $in_list && ! $has ) {
 			$user->add_role( $role );
-			update_user_option( $user->ID, self::OPTION_ROLE_FROM_ZONES, 1 );
+			update_user_option( $user->ID, $option, 1 );
 		} elseif ( ! $in_list && $marked ) {
 			if ( $has ) {
 				$user->remove_role( $role );
 			}
-			delete_user_option( $user->ID, self::OPTION_ROLE_FROM_ZONES );
+			delete_user_option( $user->ID, $option );
 		}
 	}
 
@@ -1615,6 +1840,12 @@ final class Access {
 
 	public static function centre_code( int $user_id = 0 ): string {
 		$user_id = $user_id ? $user_id : get_current_user_id();
+
+
+		$listed = Requesters::code_of( $user_id );
+		if ( '' !== $listed ) {
+			return $listed;
+		}
 
 
 
@@ -2176,6 +2407,7 @@ final class Assets {
 namespace Pse\PublicFront;
 
 use Pse\Access\Access;
+use Pse\Access\Requesters;
 use Pse\Centre\Zones;
 use Pse\PostType\Requests;
 
@@ -2295,6 +2527,10 @@ final class Actions {
 			Zones::parse_centre_staff( $texts['pse_centre_staff'] ),
 			$texts
 		);
+
+		if ( isset( $_POST[ Requesters::FIELD ] ) ) {
+			Requesters::save( self::posted( Requesters::FIELD ) );
+		}
 		return Screen::url(
 			array(
 				Screen::ARG_TAB    => 'zones',
@@ -2315,6 +2551,7 @@ final class Actions {
 namespace Pse\PublicFront;
 
 use Pse\Access\Access;
+use Pse\Access\Requesters;
 use Pse\Centre\CentreCatalogue;
 use Pse\Centre\Zones;
 use Pse\Domain\Stats;
@@ -2805,24 +3042,31 @@ final class Views {
 
 
 	private static function zones(): array {
-		$body  = '<form method="post" action="' . esc_url( home_url( '/' ) ) . '">' . Actions::fields( 'zones' ) . '<div class="row g-3">';
-		$body .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-staff">Profesionales de cada zona</label></h2><p class="form-text">Una línea por profesional: la zona, punto y coma y su correo, el de la cuenta con la que entra. Ve las solicitudes de toda la zona.</p>';
-		$body .= '<textarea class="form-control font-monospace" id="pse-staff" name="pse_staff" rows="14" placeholder="Zona 1; profesional@example.org">' . esc_textarea( Zones::text( 'pse_staff' ) ) . '</textarea></div></div>';
-		$body .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-centre-staff">Profesional de cada centro</label></h2><p class="form-text">Una línea por centro y profesional: código del centro, punto y coma y su correo. El aviso de una solicitud llega solo a quien atiende el centro; si el centro no está aquí, llega a toda su zona.</p>';
-		$body .= '<textarea class="form-control font-monospace" id="pse-centre-staff" name="pse_centre_staff" rows="14" placeholder="90000001; profesional@example.org">' . esc_textarea( Zones::text( 'pse_centre_staff' ) ) . '</textarea></div></div>';
-		$body .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-centres">Centros con otra zona</label></h2><p class="form-text">La zona de cada centro sale del catálogo de centros. Aquí solo van los que no la tienen o la tienen distinta. Una línea por centro: código del centro, punto y coma y la zona.</p>';
-		$body .= '<textarea class="form-control font-monospace" id="pse-centres" name="pse_centres" rows="14" placeholder="90000001; Zona 1">' . esc_textarea( Zones::text( 'pse_centres' ) ) . '</textarea></div></div>';
-		$body .= '</div><button class="btn btn-primary pse-btn mt-3" type="submit">Guardar las zonas</button></form>';
+		$body    = '<form method="post" action="' . esc_url( home_url( '/' ) ) . '">' . Actions::fields( 'zones' ) . '<div class="row g-3">';
+		$body   .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-staff">Profesionales de cada zona</label></h2><p class="form-text">Una línea por profesional: la zona, punto y coma y su correo, el de la cuenta con la que entra. Ve las solicitudes de toda la zona.</p>';
+		$body   .= '<textarea class="form-control font-monospace" id="pse-staff" name="pse_staff" rows="14" placeholder="Zona 1; profesional@example.org">' . esc_textarea( Zones::text( 'pse_staff' ) ) . '</textarea></div></div>';
+		$body   .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-centre-staff">Profesional de cada centro</label></h2><p class="form-text">Una línea por centro y profesional: código del centro, punto y coma y su correo. El aviso de una solicitud llega solo a quien atiende el centro; si el centro no está aquí, llega a toda su zona.</p>';
+		$body   .= '<textarea class="form-control font-monospace" id="pse-centre-staff" name="pse_centre_staff" rows="14" placeholder="90000001; profesional@example.org">' . esc_textarea( Zones::text( 'pse_centre_staff' ) ) . '</textarea></div></div>';
+		$body   .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-centres">Centros con otra zona</label></h2><p class="form-text">La zona de cada centro sale del catálogo de centros. Aquí solo van los que no la tienen o la tienen distinta. Una línea por centro: código del centro, punto y coma y la zona.</p>';
+		$body   .= '<textarea class="form-control font-monospace" id="pse-centres" name="pse_centres" rows="14" placeholder="90000001; Zona 1">' . esc_textarea( Zones::text( 'pse_centres' ) ) . '</textarea></div></div>';
+		$body   .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-requesters">Personas autorizadas a solicitar</label></h2><p class="form-text">Quien no tiene el perfil de dirección y puede solicitar por un centro: la dirección de un centro que el acceso no reconoce, o la persona en quien la dirección delega. Una línea por persona: su usuario o su correo, punto y coma y el código del centro. Para dar de baja, se borra su línea.</p>';
+		$body   .= '<textarea class="form-control font-monospace" id="pse-requesters" name="pse_requesters" rows="14" placeholder="usuario; 90000001 # Orientación, delegación de la dirección">' . esc_textarea( Requesters::text() ) . '</textarea>';
+		$missing = Requesters::without_account();
+		if ( $missing ) {
+			$body .= '<details class="form-text mt-2"><summary>' . esc_html( 'Sin cuenta en el sitio todavía (' . count( $missing ) . ')' ) . '</summary><p>Lo normal es que aún no hayan entrado nunca; si ya han entrado, revise cómo está escrito su usuario o su correo.</p><p class="font-monospace">' . esc_html( implode( ' · ', $missing ) ) . '</p></details>';
+		}
+		$body .= '</div></div>';
+		$body .= '</div><button class="btn btn-primary pse-btn mt-3" type="submit">Guardar</button></form>';
 		$known = Zones::from_catalogue();
 		sort( $known, SORT_NATURAL | SORT_FLAG_CASE );
-		$body .= '<p class="pse-note">La zona se puede escribir por su nombre o por el código de su equipo. Lo que va tras # es un comentario y se conserva: sirve para agrupar por equipo o anotar algo (# EOEP Norte). Las líneas sin un código de ocho cifras o sin un correo válido no cuentan. Cambiar el reparto no mueve las solicitudes ya registradas.</p>';
+		$body .= '<p class="pse-note">La zona se puede escribir por su nombre o por el código de su equipo. Lo que va tras # es un comentario y se conserva: sirve para agrupar por equipo o anotar algo (# EOEP Norte). Las líneas sin un código de ocho cifras, o sin un correo o un usuario válido, no cuentan. Cambiar el reparto no mueve las solicitudes ya registradas.</p>';
 		if ( $known ) {
 			$body .= '<details class="pse-note"><summary>' . esc_html( 'Zonas del catálogo de centros (' . count( $known ) . ')' ) . '</summary><p>' . esc_html( implode( ' · ', $known ) ) . '</p></details>';
 		}
 		return array(
 			'tab'      => 'zones',
 			'title'    => Screen::TITLES['zones'],
-			'subtitle' => 'Quién atiende cada zona y cada centro, y los centros cuya zona no dice el catálogo.',
+			'subtitle' => 'Quién atiende cada zona y cada centro, los centros cuya zona no dice el catálogo y quién más puede solicitar.',
 			'body'     => $body,
 		);
 	}
@@ -3262,7 +3506,9 @@ final class App {
 		add_action( 'init', array( Requests::class, 'register' ), 10 );
 		add_action( 'init', array( Access::class, 'grant_caps_to_roles' ), 11 );
 		add_filter( 'user_has_cap', array( Access::class, 'attend_by_zones_list' ), 10, 4 );
+		add_filter( 'user_has_cap', array( Access::class, 'request_by_list' ), 10, 4 );
 		add_action( 'init', array( Access::class, 'sync_zone_role' ), 12 );
+		add_action( 'init', array( Access::class, 'sync_requester_role' ), 12 );
 		Mailer::register();
 
 

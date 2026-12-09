@@ -6,6 +6,7 @@
  */
 
 use Pse\Access\Access;
+use Pse\Access\Requesters;
 use Pse\Centre\CentreCatalogue;
 use Pse\Centre\Zones;
 use Pse\PostType\Requests;
@@ -502,6 +503,50 @@ class Test_Screens extends WP_UnitTestCase {
 		$this->as_role( 'pse_psychologist' );
 		$this->assertStringContainsString( 'pse_notice=denied', $this->post( 'zones', array( 'pse_centres' => '90000003; Otra' ) ) );
 		$this->assertSame( '', Zones::of_centre( '90000003' ) );
+	}
+
+	/**
+	 * La coordinación da y quita desde «Zonas» quién más puede solicitar (ADR-0012).
+	 */
+	public function test_the_coordination_saves_the_authorised_people() {
+		$person = self::factory()->user->create(
+			array(
+				'role'       => 'subscriber',
+				'user_login' => 'person1',
+			)
+		);
+		$this->assertFalse( user_can( $person, Access::CAP_REQUEST ) );
+
+		$this->as_role( 'pse_coordinator' );
+		$this->assertStringContainsString( 'name="pse_requesters"', Views::screen( 'zones' )['body'] );
+		$fields = array(
+			'pse_centres'      => Zones::text( 'pse_centres' ),
+			'pse_staff'        => Zones::text( 'pse_staff' ),
+			'pse_centre_staff' => '',
+			'pse_requesters'   => "# Delegaciones\nperson1; 90000001 # Orientación\nnadie; 90000001",
+		);
+		$this->assertStringContainsString( 'pse_notice=saved', $this->post( 'zones', $fields ) );
+		$this->assertTrue( user_can( $person, Access::CAP_REQUEST ) );
+		$this->assertSame( '90000001', Access::centre_code( $person ) );
+		$this->assertSame( array( 'Zona 1' ), Zones::of_email( 'uno@example.org' ), 'las zonas siguen como estaban' );
+
+		$_POST = array();
+		$body  = Views::screen( 'zones' )['body'];
+		$this->assertStringContainsString( "># Delegaciones\nperson1; 90000001 # Orientación\nnadie; 90000001</textarea>", $body );
+		$this->assertStringContainsString( 'Sin cuenta en el sitio todavía (1)', $body );
+		$this->assertStringContainsString( '>nadie</p>', $body );
+
+		unset( $fields['pse_requesters'] );
+		$this->post( 'zones', $fields );
+		$this->assertSame( '90000001', Access::centre_code( $person ), 'un formulario sin la lista no la borra' );
+
+		$this->as_role( 'pse_psychologist' );
+		$this->assertStringContainsString( 'pse_notice=denied', $this->post( 'zones', array( 'pse_requesters' => '' ) ) );
+		$this->assertTrue( user_can( $person, Access::CAP_REQUEST ), 'sin permiso no se toca' );
+
+		$this->as_role( 'pse_coordinator' );
+		$this->post( 'zones', array( 'pse_requesters' => '# sin nadie' ) + $fields );
+		$this->assertFalse( user_can( $person, Access::CAP_REQUEST ), 'al borrar la línea deja de solicitar' );
 	}
 
 	/**

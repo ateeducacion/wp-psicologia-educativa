@@ -8,6 +8,12 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
+## [0.4.0] — 2026-12-09
+
+### Añadido
+
+- **Personas autorizadas a solicitar, en «Zonas»**: una cuarta lista, «persona; código del centro», con la que la coordinación da permiso para solicitar por un centro a quien no es su dirección según el acceso: la dirección que el acceso no reconoce o la persona en quien la dirección delega. La persona se escribe por su usuario o su correo, y para darla de baja se borra su línea. La pantalla avisa de quién de la lista no tiene cuenta todavía (ADR-0012)
+
 ## [0.3.1] — 2026-12-04
 
 ### Corregido

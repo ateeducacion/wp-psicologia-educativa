@@ -51,7 +51,8 @@ estado están. El aplicativo quita el reenvío y deja el registro.
 7. **Contar.** Una pantalla de estadísticas: por mes, asunto, tipo, zona,
    municipio e isla.
 8. **Zonas.** La coordinación mantiene qué centros tiene cada zona y quién la
-   atiende.
+   atiende, y quién más puede solicitar por un centro: la persona en quien
+   delega la dirección (ADR-0012).
 
 ## Fuera del alcance
 

@@ -86,3 +86,11 @@ siguen saliendo del rol.
   dato que mantener y no cambia quién atiende, que ya lo dice la lista.
 - Contra: quien tiene `pse_manage_zones` decide quién atiende. Ya lo decidía al
   elegir a quién llega el aviso; ahora también quién lo abre.
+
+## Adenda — 2026-12-09
+
+La delegación de la dirección ya no se hace a mano en la cuenta: la gestiona
+el aplicativo con la lista «Personas autorizadas a solicitar» de «Zonas»,
+que da el permiso de solicitar y el centro por el que se solicita
+([ADR-0012](ADR-0012-quien-mas-solicita-lo-dice-una-lista-de-zonas.md)). El
+centro sigue saliendo de la cuenta o de esa lista, nunca del formulario.
