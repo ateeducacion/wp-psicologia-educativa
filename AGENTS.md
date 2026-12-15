@@ -161,17 +161,21 @@ Si es tu caso, dos consecuencias para ti:
   este proyecto: es el camino
   (ADR-0002).
 - **CI:** `ci.yml` llama a `app-ci.yml` del kit por la etiqueta de su versión
-  (ADR-0014) y añade los jobs propios: tests de JavaScript, Plugin Check,
+  (ADR-0002) y añade los jobs propios: tests de JavaScript, Plugin Check,
   Codecov, privacidad y provisión. El workflow común corre los mismos objetivos
-  de `make` que se usan a mano, así que lo que pasa en local pasa en CI.
-- **`main` está protegida** por una regla de rama de GitHub
+  de `make` que se usan a mano, así que lo que pasa en local pasa en CI. PHPMD
+  corre dentro de ese workflow común; ya no sube su informe SARIF a code
+  scanning, así que sus avisos se ven en el log del job, no en la pestaña
+  Security.
+- **`main` está protegida** por un ruleset de GitHub
   (ADR-0002):
-  solo se mezcla por PR con los checks obligatorios en verde. Desde la
-  migración al kit, los jobs del workflow común se llaman `ci / lint` y
-  `ci / test` (además de los jobs propios); hay que actualizar la regla a esos
-  nombres o ningún PR se podrá mezclar. Es configuración del repositorio, no
-  código. `ci.yml` corre en todos los PR, también en los de solo
-  documentación.
+  solo se mezcla por PR y con el check `summary` en verde, que agrupa
+  `ci / lint`, `ci / test`, `Comprobaciones propias` y `Plugin Check`. Codecov
+  es informativo y no bloquea. Es el mismo modelo que el kit, sin
+  aprobaciones obligatorias porque el repositorio lo mantiene una sola
+  persona. Es configuración del repositorio, no código. `ci.yml` corre en
+  todos los PR, también en los de solo documentación, para que `summary`
+  siempre exista.
 - **Scripts de `scripts/`:** idempotentes, **sin `WP_CLI`** (corren también
   bajo Playground), raíz con `dirname( __DIR__ )`, y lanzan `RuntimeException`
   cuando algo falla, para que `make provision` se caiga en vez de seguir a
@@ -349,14 +353,14 @@ kit, que se copian con `vendor/bin/snippet-app skills:sync` y llevan su
 | Para | Skills |
 |---|---|
 | Seguridad | `wp-plugin-security`, `github-actions-hardening` |
-| WordPress | `wp-plugin-development`, `wp-performance`, `wp-wpcli-and-ops`, `wp-project-triage`, `wp-playground`, `blueprint` |
+| WordPress | `wp-plugin-development`, `wp-performance`, `wp-wpcli-and-ops`, `wp-playground`, `blueprint` |
 | Pruebas | `playwright-cli` |
 | Despliegue | `wp-code-snippets` |
 | Propia | `changelog` — el bloque de versión y `make release` |
 
 Las del kit se actualizan al actualizar el kit: no se editan ni se reformatean
-aquí. Una que el kit deje de traer no se borra sola; `security-audit` y
-`wp-project-triage` siguen en el aplicativo hasta que se decida quitarlas.
+aquí. Una que el kit deje de traer no se borra sola: se queda hasta que se
+decida quitarla.
 
 Las propias, como `changelog`, se crean en `.agents/skills/<nombre>/` y se
 sincronizan con `make skills-sync`. Si hace falta una de terceros que el kit no

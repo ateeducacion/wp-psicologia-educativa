@@ -18,10 +18,10 @@ no llega a `main`.
 
 La regla al elegirlas: **una skill copiada y no usada envejece en silencio y
 acaba dando instrucciones falsas**, así que aquí solo están las que este
-repositorio va a abrir de verdad. Y todas son **de terceros y verbatim**: las
-hechas a medida de otro aplicativo no valen —traen su dominio dentro— y
-publicarlas sería publicar el suyo
-([ADR-0030](../../docs/adr/ADR-0030-el-repositorio-se-publica-sin-nada-de-nadie.md)).
+repositorio va a abrir de verdad. Las de fuera van **verbatim**: las hechas a
+medida de otro aplicativo no valen —traen su dominio dentro— y publicarlas
+sería publicar el suyo
+([ADR-0002](../../docs/adr/ADR-0002-se-hereda-la-plataforma-de-los-aplicativos-hermanos.md)).
 
 ## Añadir una skill propia
 
@@ -31,24 +31,29 @@ $EDITOR .agents/skills/<nombre>/SKILL.md
 make skills-sync
 ```
 
-## Añadir una de terceros
+## Las tres clases de skill
 
-Se instalan **solo** para Copilot y se copian después. Así `gh skill update`
-sigue funcionando y la procedencia queda en el frontmatter del `SKILL.md`
-(`metadata.github-repo`, `github-path`, `github-tree-sha`).
+- **Del kit**: llegan con `vendor/bin/snippet-app skills:sync`, llevan su
+  `LICENSE` y se actualizan al actualizar el kit con Composer. **No** se
+  actualizan aquí con `gh skill update`.
+- **De terceros, propias del aplicativo**: se instalan **solo** para Copilot y
+  se copian después, y cada una se actualiza por separado desde su origen. Así
+  la procedencia queda en el frontmatter del `SKILL.md`
+  (`metadata.github-repo`, `github-path`, `github-tree-sha`).
 
-```bash
-gh skill add WordPress/agent-skills wp-plugin-development --agent github-copilot
-gh skill update --all
-make skills-sync
-```
+  ```bash
+  gh skill add <repo> <skill> --agent github-copilot
+  gh skill update <skill>
+  make skills-sync
+  ```
 
-No instales `--agent claude-code` ni `--agent grok`: escribiría en
-`.claude/skills/` por su cuenta y la canónica dejaría de ser la de
-`.agents/skills/`.
+  No instales `--agent claude-code` ni `--agent grok`: escribiría en
+  `.claude/skills/` por su cuenta y la canónica dejaría de ser la de
+  `.agents/skills/`.
+- **Propias del aplicativo** (`changelog`): se mantienen a mano en
+  `.agents/skills/<nombre>/` y se copian con `make skills-sync`.
 
-Las de terceros van **verbatim**. No las reformatees: divergir de upstream
-complica `gh skill update`.
+No reformatees las de terceros: divergir de upstream complica su actualización.
 
 Las nueve que trae el kit (`blueprint`, `github-actions-hardening`,
 `playwright-cli`, `wp-code-snippets`, `wp-performance`, `wp-playground`,
@@ -66,8 +71,8 @@ que el kit deje de traer no se borra sola.
 | `wp-plugin-security` | Entrada, salida, nonces, capacidades, formularios, ficheros | [`fernandotellado/ai-skills`](https://github.com/fernandotellado/ai-skills) |
 | `github-actions-hardening` | Tocar `.github/workflows/*.yml`: permisos del `GITHUB_TOKEN`, acciones sin fijar, inyección por `pull_request_target` | [`github/awesome-copilot`](https://github.com/github/awesome-copilot) |
 
-Las tres se leen juntas con la política de permisos de la casa: toda decisión de
-«puede o no puede» pasa por `Access/EventAccess`, y esconder algo con
+Las de seguridad se leen juntas con la política de permisos de la casa: toda
+decisión de «puede o no puede» pasa por `Access\Access`, y esconder algo con
 `pre_get_posts` **no es protegerlo** —lo que protege es `map_meta_cap`—.
 
 ### WordPress
@@ -77,14 +82,13 @@ Las tres se leen juntas con la política de permisos de la casa: toda decisión 
 | `wp-plugin-development` | Hooks, CPT, admin, shortcodes, capacidades, enqueue — **no** empaquetado | [`WordPress/agent-skills`](https://github.com/WordPress/agent-skills) |
 | `wp-performance` | Perfilar consultas, listados y frontal | ídem |
 | `wp-wpcli-and-ops` | Escribir o tocar algo de `scripts/`, que corre con `wp eval-file` | ídem |
-| `wp-project-triage` | Inspeccionar el repositorio de arriba abajo antes de meterse en algo grande | ídem |
 | `blueprint` / `wp-playground` | Editar `blueprint*.json` o usar `make playground` | ídem |
 
 ### Pruebas
 
 | Skill | Léela antes de | Origen |
 |---|---|---|
-| `playwright-cli` | Tocar `tests/browser/` o `make test-browser` | [`microsoft/playwright-cli`](https://github.com/microsoft/playwright-cli) |
+| `playwright-cli` | Automatizar el navegador o escribir pruebas de navegador | [`microsoft/playwright-cli`](https://github.com/microsoft/playwright-cli) |
 
 ### Despliegue
 
@@ -103,7 +107,7 @@ upstream. Está adaptada de otro aplicativo del equipo: se conserva el método
 —dónde está el corte, cómo se clasifica un PR, qué no entra— y se cambia todo
 lo que era suyo.
 
-Recuerda [ADR-0001](../../docs/adr/ADR-0001-repo-entorno-desarrollo-no-plugin.md):
+Recuerda [ADR-0001](../../docs/adr/ADR-0001-el-repositorio-es-un-entorno-de-desarrollo-no-un-plugin.md):
 la arquitectura de este repositorio prevalece sobre lo que recomiende una skill
 genérica de WordPress. Aquí no se crea un fichero bootstrap de plugin, ni
 cabeceras de plugin, ni `readme.txt`, ni hooks de activación, ni se asume que en
