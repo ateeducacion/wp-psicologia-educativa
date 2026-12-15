@@ -19,7 +19,7 @@
 WP_ENV = npx @wordpress/env
 
 SNIPPET_APP_OVERRIDES =
-SNIPPET_APP_CHECK = check-public check-provision test-js
+SNIPPET_APP_CHECK = check-public check-provision test-js test-plugin-check
 
 include vendor/ateeducacion/wp-snippet-app-kit/make/common.mk
 
@@ -56,6 +56,9 @@ seed-demo: start-if-not-running ## Rehace los datos de demostración: usuarios, 
 test-js: ## Ejecuta los tests unitarios de los guiones de assets/js (Vitest)
 	npm run test:js
 
+test-plugin-check: ## Prueba el veredicto de Plugin Check sin arrancar wp-env
+	sh tests/shell/test-check-plugin-report.sh
+
 check-public: ## Comprueba que no se filtra nada que no pueda ir a un repositorio público
 	node scripts/check-public.mjs
 
@@ -90,7 +93,8 @@ PLUGIN_CHECK_SLUG = pse-psicologia
 PLUGIN_CHECK_DIR = .pse-plugin-check
 
 check-plugin: start-if-not-running bundle ## Pasa WordPress Plugin Check sobre el código de los snippets
-	@$(WP_ENV) run cli wp plugin install plugin-check --activate --color > /dev/null 2>&1 || true
+	@$(WP_ENV) run cli wp plugin is-installed plugin-check || $(WP_ENV) run cli wp plugin install plugin-check --color
+	@$(WP_ENV) run cli wp plugin is-active plugin-check || $(WP_ENV) run cli wp plugin activate plugin-check --color
 	@rm -rf $(PLUGIN_CHECK_DIR)
 	@mkdir -p $(PLUGIN_CHECK_DIR)/$(PLUGIN_CHECK_SLUG)
 	@cp snippets/*.php $(PLUGIN_CHECK_DIR)/$(PLUGIN_CHECK_SLUG)/
@@ -100,16 +104,15 @@ check-plugin: start-if-not-running bundle ## Pasa WordPress Plugin Check sobre e
 	@INFORME=$$(mktemp); \
 	$(WP_ENV) run cli wp plugin check $(PLUGIN_CHECK_SLUG) \
 		--exclude-checks=plugin_readme,offloading_files \
-		--color 2>&1 | tee "$$INFORME"; \
-	ERRORES=$$(sed 's/\x1B\[[0-9;]*[mK]//g' "$$INFORME" | grep -cE '\b(ERROR|WARNING)\b' || true); \
+		--color > "$$INFORME" 2>&1; \
+	ESTADO=$$?; \
+	cat "$$INFORME"; \
+	sh scripts/check-plugin-report.sh "$$ESTADO" "$$INFORME"; \
+	VEREDICTO=$$?; \
 	rm -f "$$INFORME"; \
 	$(WP_ENV) run cli rm -rf wp-content/plugins/$(PLUGIN_CHECK_SLUG) > /dev/null 2>&1 || true; \
 	rm -rf $(PLUGIN_CHECK_DIR); \
-	if [ "$$ERRORES" -gt 0 ]; then \
-		echo "Plugin Check: $$ERRORES aviso(s) o error(es). El comando sale con 0 aunque los haya, así que lo que manda es este recuento."; \
-		exit 1; \
-	fi; \
-	echo "Plugin Check: sin errores ni avisos."
+	exit $$VEREDICTO
 
 # ─── Publicación ─────────────────────────────────────────────────────────────
 

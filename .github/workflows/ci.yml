@@ -42,12 +42,29 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - name: Preparar PHP (runners de GitHub)
+        if: runner.environment == 'github-hosted'
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           tools: composer:v2
           coverage: none
+      - name: Comprobar PHP y Composer (runner propio)
+        if: runner.environment != 'github-hosted'
+        run: |
+          php -v | head -1
+          if ! command -v composer > /dev/null; then
+            mkdir -p "$RUNNER_TEMP/bin"
+            curl -fsSo "$RUNNER_TEMP/composer-setup.php" https://getcomposer.org/installer
+            [ "$(php -r "echo hash_file('sha384', getenv('RUNNER_TEMP') . '/composer-setup.php');")" = "$(curl -fsS https://composer.github.io/installer.sig)" ] || { echo "::error::El instalador de Composer no coincide con su firma."; exit 1; }
+            php "$RUNNER_TEMP/composer-setup.php" --install-dir="$RUNNER_TEMP/bin" --filename=composer --quiet
+            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          fi
       - name: Dependencias
+        env:
+          # Composer lee las etiquetas del kit de la API de GitHub, que limita
+          # las peticiones anónimas; el token del job basta.
+          COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
         run: |
           composer install --prefer-dist --no-progress
           npm ci
@@ -67,6 +84,17 @@ jobs:
           done
       - name: Tests de los guiones de assets/js
         run: npm run test:js
+      - name: Prueba del veredicto de Plugin Check
+        run: make test-plugin-check
+      # El informe se guarda también como artefacto, para leerlo sin volver a
+      # correr la suite; a Codecov sube en el paso siguiente.
+      - name: Guardar el informe de cobertura JS
+        if: ${{ !cancelled() && hashFiles('artifacts/coverage-js/lcov.info') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-js
+          path: artifacts/coverage-js/
+          retention-days: 30
       - name: Subir la cobertura JS a Codecov
         if: ${{ !github.event.pull_request.head.repo.fork && env.CODECOV_TOKEN != '' && hashFiles('artifacts/coverage-js/lcov.info') != '' }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
@@ -80,6 +108,11 @@ jobs:
 
   plugin-check:
     name: Plugin Check
+    # Después de `ci` a propósito: los dos usan wp-env con los puertos fijos de
+    # snippet-app.json, y en un runner propio (PSE_RUNNER) dos jobs a la vez en
+    # la misma máquina se pisarían. En los de GitHub cada job tiene su máquina,
+    # pero esperar es más barato que depender de eso.
+    needs: [ci]
     runs-on: ${{ vars.PSE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 25
     permissions:
@@ -91,12 +124,29 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - name: Preparar PHP (runners de GitHub)
+        if: runner.environment == 'github-hosted'
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
           tools: composer:v2
           coverage: none
+      - name: Comprobar PHP y Composer (runner propio)
+        if: runner.environment != 'github-hosted'
+        run: |
+          php -v | head -1
+          if ! command -v composer > /dev/null; then
+            mkdir -p "$RUNNER_TEMP/bin"
+            curl -fsSo "$RUNNER_TEMP/composer-setup.php" https://getcomposer.org/installer
+            [ "$(php -r "echo hash_file('sha384', getenv('RUNNER_TEMP') . '/composer-setup.php');")" = "$(curl -fsS https://composer.github.io/installer.sig)" ] || { echo "::error::El instalador de Composer no coincide con su firma."; exit 1; }
+            php "$RUNNER_TEMP/composer-setup.php" --install-dir="$RUNNER_TEMP/bin" --filename=composer --quiet
+            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          fi
       - name: Dependencias
+        env:
+          # Composer lee las etiquetas del kit de la API de GitHub, que limita
+          # las peticiones anónimas; el token del job basta.
+          COMPOSER_AUTH: '{"github-oauth": {"github.com": "${{ github.token }}"}}'
         run: |
           composer install --prefer-dist --no-progress
           npm ci
@@ -139,3 +189,37 @@ jobs:
           flags: php
           disable_search: true
           fail_ci_if_error: true
+
+  # La regla de la rama exige este único check: no puede dar verde si un job
+  # obligatorio falla o se queda sin ejecutar. `always()` lo corre igualmente
+  # cuando una dependencia falla, y un resultado distinto de `success`
+  # (failure, cancelled, skipped) lo tumba.
+  #
+  # Codecov va en la tabla pero no en la lista que decide: es informativo, como
+  # antes de la migración. Una caída de Codecov no puede impedir mezclar un PR.
+  summary:
+    name: summary
+    if: always()
+    needs: [ci, checks, plugin-check, codecov]
+    runs-on: ${{ vars.PSE_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Resumen
+        env:
+          CI: ${{ needs.ci.result }}
+          CHECKS: ${{ needs.checks.result }}
+          PLUGIN: ${{ needs.plugin-check.result }}
+          CODECOV: ${{ needs.codecov.result }}
+        run: |
+          {
+            echo '| Job | Resultado |'
+            echo '|---|---|'
+            echo "| ci | $CI |"
+            echo "| Comprobaciones propias | $CHECKS |"
+            echo "| Plugin Check | $PLUGIN |"
+            echo "| Cobertura a Codecov (informativo) | $CODECOV |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for result in "$CI" "$CHECKS" "$PLUGIN"; do
+            [ "$result" = success ] || exit 1
+          done
