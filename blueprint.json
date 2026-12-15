@@ -82,16 +82,8 @@
       }
     },
     {
-      "step": "unzip",
-      "zipFile": {
-        "resource": "url",
-        "url": "https://github.com/ateeducacion/wp-snippet-app-kit/archive/refs/tags/v1.0.0.zip"
-      },
-      "extractToPath": "/wordpress/wp-content/snippet-app-kit"
-    },
-    {
       "step": "runPHP",
-      "code": "<?php require_once '/wordpress/wp-load.php';\n$plugin = require glob( '/wordpress/wp-content/snippet-app-kit/*/src/Dev/load.php' )[0];\n[ $lines, $failed ] = \\SnippetAppKit\\Dev\\Report::of( \\SnippetAppKit\\Dev\\Sync::run( $plugin, '/wordpress/wp-content/pse-dev/snippets', 'pse' ) );\nif ( $failed ) { throw new Exception( implode( \"\\n\", $lines ) ); }"
+      "code": "<?php require_once '/wordpress/wp-load.php'; require '/wordpress/wp-content/pse-dev/scripts/sync-snippets.php';"
     },
     {
       "step": "runPHP",

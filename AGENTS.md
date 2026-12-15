@@ -32,9 +32,8 @@ va la puesta en marcha, en [PLAN-0001](docs/plan/PLAN-0001-puesta-en-marcha.md).
 ```
 src/Pse/                 El aplicativo, modular. Lo único que se edita a mano.
 snippets/                Lo que se pega en Code Snippets: el bundle generado y el snippet de roles.
-build/                   El envoltorio de Plugin Check.
-scripts/                 Provisión, datos de demostración y comprobaciones.
-vendor/ateeducacion/wp-snippet-app-kit/  El kit: empaquetador, sincronización, Makefile, presets y CI.
+build/                   El empaquetador y el envoltorio de Plugin Check.
+scripts/                 Provisión, sincronización de snippets, datos de demostración y comprobaciones.
 scripts/mu-plugins/      Herramientas solo de desarrollo: cuentas de prueba y cambio de usuario.
 assets/                  La hoja de estilos y el guion, que el bundle lleva dentro.
 tests/unit/, tests/js/   PHPUnit contra WordPress y Vitest.
@@ -80,7 +79,7 @@ Ni una capa más. Si crees que hace falta otra, escribe la ADR primero.
 | Primera vez | `make install && make up` |
 | Cambio en `src/Pse/` | `make bundle && make sync-snippets` (+ `make lint` / `make test`) |
 | Cambio en un snippet suelto | `make sync-snippets` |
-| Tras `make bundle`, con wp-env arrancado | `make check-snippets` (los snippets sobreviven al guardado de Code Snippets) |
+| Tras `make bundle`, con wp-env arrancado | `make snippet-check` (los snippets sobreviven al guardado de Code Snippets) |
 | Un test concreto | `make test FILE=tests/unit/test-requests.php` o `make test FILTER=nombre_del_metodo` |
 | Cambio en un guion de `assets/js/` | `make test-js` (Vitest y jsdom; la cobertura queda en `artifacts/coverage-js/`) |
 | Ver la cobertura | `make coverage` (reinicia wp-env con Xdebug) |
@@ -160,22 +159,18 @@ Si es tu caso, dos consecuencias para ti:
   encolado. **Nunca se inlinean en el bundle.** El CDN **no** es un problema en
   este proyecto: es el camino
   (ADR-0002).
-- **CI:** `ci.yml` llama a `app-ci.yml` del kit por la etiqueta de su versión
-  (ADR-0002) y añade los jobs propios: tests de JavaScript, Plugin Check,
-  Codecov, privacidad y provisión. El workflow común corre los mismos objetivos
-  de `make` que se usan a mano, así que lo que pasa en local pasa en CI. PHPMD
-  corre dentro de ese workflow común; ya no sube su informe SARIF a code
-  scanning, así que sus avisos se ven en el log del job, no en la pestaña
-  Security.
-- **`main` está protegida** por un ruleset de GitHub
+- **Workflows:** `make check` compila el JavaScript de `github-script`, que va
+  dentro de una cadena YAML y que si no nadie mira hasta que el job corre. **No**
+  valida las expresiones `${{ … }}`: un `if` que lea un contexto inexistente
+  —`secrets`, por ejemplo— es YAML válido, pasa aquí, y GitHub rechaza el fichero
+  entero al recibirlo: rojo a los cero segundos y sin un job que abrir. Eso solo
+  lo dice GitHub.
+- **`main` está protegida** por una regla de rama de GitHub
   (ADR-0002):
-  solo se mezcla por PR y con el check `summary` en verde, que agrupa
-  `ci / lint`, `ci / test`, `Comprobaciones propias` y `Plugin Check`. Codecov
-  es informativo y no bloquea. Es el mismo modelo que el kit, sin
-  aprobaciones obligatorias porque el repositorio lo mantiene una sola
-  persona. Es configuración del repositorio, no código. `ci.yml` corre en
-  todos los PR, también en los de solo documentación, para que `summary`
-  siempre exista.
+  solo se mezcla por PR con una aprobación y con los checks `lint` y `test` de
+  `ci.yml` en verde. Si esos jobs cambian de nombre, hay que cambiar también la
+  regla, o ningún PR se podrá mezclar. Por eso mismo `ci.yml` corre en todos
+  los PR, también en los de solo documentación.
 - **Scripts de `scripts/`:** idempotentes, **sin `WP_CLI`** (corren también
   bajo Playground), raíz con `dirname( __DIR__ )`, y lanzan `RuntimeException`
   cuando algo falla, para que `make provision` se caiga en vez de seguir a
@@ -306,7 +301,7 @@ que buscan. Sin ese fichero solo se aplican las genéricas, y el script lo avisa
 
 1. `make lint` sin errores.
 2. `make test` sin fallos, y `make check-plugin` sin errores de Plugin Check.
-3. `make bundle` genera un bundle que pasa `php -l`, y `make check-snippets`
+3. `make bundle` genera un bundle que pasa `php -l`, y `make snippet-check`
    pasa con el entorno arrancado.
 4. `make up` / provisión OK (<http://localhost:8958>, `admin` / `password`).
 5. Docs actualizadas si aplica; ADR/SDD con `ai_assistance` si hubo decisión.
@@ -345,36 +340,32 @@ simbólicos no funcionan** sin habilitarlos a mano, y `gh skill` tampoco enlaza.
 Las dos carpetas se igualan con `make skills-sync`, y `make check` falla si
 difieren.
 
-**Las que hay hoy**, con su índice y su origen en
-[`.agents/skills/README.md`](.agents/skills/README.md): las nueve que trae el
-kit, que se copian con `vendor/bin/snippet-app skills:sync` y llevan su
-`LICENSE`, más las que el aplicativo conserva por su cuenta.
+**Las que hay hoy** —todas de terceros y verbatim, con su índice y su origen en
+[`.agents/skills/README.md`](.agents/skills/README.md)—:
 
 | Para | Skills |
 |---|---|
 | Seguridad | `wp-plugin-security`, `github-actions-hardening` |
-| WordPress | `wp-plugin-development`, `wp-performance`, `wp-wpcli-and-ops`, `wp-playground`, `blueprint` |
+| WordPress | `wp-plugin-development`, `wp-performance`, `wp-wpcli-and-ops`, `wp-project-triage`, `wp-playground`, `blueprint` |
 | Pruebas | `playwright-cli` |
 | Despliegue | `wp-code-snippets` |
 | Propia | `changelog` — el bloque de versión y `make release` |
 
-Las del kit se actualizan al actualizar el kit: no se editan ni se reformatean
-aquí. Una que el kit deje de traer no se borra sola: se queda hasta que se
-decida quitarla.
-
-Las propias, como `changelog`, se crean en `.agents/skills/<nombre>/` y se
-sincronizan con `make skills-sync`. Si hace falta una de terceros que el kit no
-traiga:
+Skills propias: créalas en `.agents/skills/<nombre>/` y ejecuta
+`make skills-sync`. Las de terceros, instálalas solo para Copilot y sincroniza
+igual:
 
 ```bash
-gh skill add <repo> <skill> --agent github-copilot
+gh skill add WordPress/agent-skills wp-performance --agent github-copilot
+gh skill update --all
 make skills-sync
 ```
 
 `gh skill` mete la procedencia en el frontmatter del `SKILL.md`. No instales
 `--agent claude-code` ni `--agent grok` en este repo: escribirían en
-`.claude/skills/` por su cuenta y la canónica dejaría de ser la de `.agents/`.
-Las de terceros van **verbatim**: no las reformatees.
+`.claude/skills/` por su cuenta y la canónica dejaría de ser la de `.agents/`. Las de terceros van
+**verbatim**: no las reformatees, divergir de upstream complica
+`gh skill update`.
 
 ### Compatibilidad de skills
 
