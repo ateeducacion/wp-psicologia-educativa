@@ -39,7 +39,7 @@
     },
     {
       "step": "runPHP",
-      "code": "<?php require_once '/wordpress/wp-load.php';\n$plugin = require '/wordpress/wp-content/pse-dev/vendor/ateeducacion/wp-snippet-app-kit/src/Dev/load.php';\n[ $lines, $failed ] = \\SnippetAppKit\\Dev\\Report::of( \\SnippetAppKit\\Dev\\Sync::run( $plugin, '/wordpress/wp-content/pse-dev/snippets', 'pse' ) );\nif ( $failed ) { throw new Exception( implode( \"\\n\", $lines ) ); }"
+      "code": "<?php require_once '/wordpress/wp-load.php'; require '/wordpress/wp-content/pse-dev/scripts/sync-snippets.php';"
     },
     {
       "step": "runPHP",

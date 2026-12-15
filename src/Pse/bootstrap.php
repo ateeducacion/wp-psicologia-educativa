@@ -2,7 +2,7 @@
 /**
  * Load modular application classes (development includes).
  *
- * The load order lives in load-order.php, shared with the kit packer.
+ * The load order lives in load-order.php, shared with build/pack-snippet.php.
  * The Code Snippets bundle inlines the same files in that same order.
  *
  * @package Pse
