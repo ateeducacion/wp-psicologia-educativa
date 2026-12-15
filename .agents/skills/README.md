@@ -10,9 +10,11 @@ el árbol es el mismo en macOS, Linux y Windows, y quien clone el repositorio ve
 las skills sin configurar nada.
 
 El precio es que cada skill está dos veces y las dos hay que mantenerlas a la
-vez. De eso se encarga `make skills-sync`, que copia `.agents/skills/` sobre
-`.claude/skills/` y falla si alguna difiere —lo comprueba `make check`, así que
-una copia desincronizada no llega a `main`—.
+vez. De eso se encarga `make skills-sync` (la CLI del kit): copia las skills
+del kit en las dos carpetas e iguala la copia `.claude` de las propias con las
+canónicas de `.agents`, sin borrar nada. `make check-skills` comprueba que las
+copias coinciden, y `make check` lo incluye, así que una copia desincronizada
+no llega a `main`.
 
 La regla al elegirlas: **una skill copiada y no usada envejece en silencio y
 acaba dando instrucciones falsas**, así que aquí solo están las que este
@@ -46,8 +48,14 @@ No instales `--agent claude-code` ni `--agent grok`: escribiría en
 `.agents/skills/`.
 
 Las de terceros van **verbatim**. No las reformatees: divergir de upstream
-complica `gh skill update`. El workflow `.github/workflows/update-agent-skills.yml`
-las actualiza y abre un PR cada lunes.
+complica `gh skill update`.
+
+Las nueve que trae el kit (`blueprint`, `github-actions-hardening`,
+`playwright-cli`, `wp-code-snippets`, `wp-performance`, `wp-playground`,
+`wp-plugin-development`, `wp-plugin-security` y `wp-wpcli-and-ops`) llegan con
+`vendor/bin/snippet-app skills:sync`, llevan su `LICENSE` y se actualizan al
+actualizar el kit. Las que el kit no trae se gestionan aquí con `gh skill`; una
+que el kit deje de traer no se borra sola.
 
 ## Las que hay
 
