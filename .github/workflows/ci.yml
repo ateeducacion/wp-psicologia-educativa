@@ -20,6 +20,12 @@ permissions: {}
 
 jobs:
   ci:
+    # Los dos jobs que usan wp-env comparten grupo para no solaparse entre
+    # ejecuciones distintas en un runner propio: el grupo por PR no las
+    # serializa. En los runners de GitHub no cuesta nada.
+    concurrency:
+      group: wp-env-${{ github.repository }}
+      cancel-in-progress: false
     uses: ateeducacion/wp-snippet-app-kit/.github/workflows/app-ci.yml@v1.0.0
     permissions:
       contents: read
@@ -96,6 +102,9 @@ jobs:
           path: artifacts/coverage-js/
           retention-days: 30
       - name: Subir la cobertura JS a Codecov
+        # Informativo: si Codecov está caído, el PR se mezcla igual. Los tests,
+        # la cobertura y el artefacto de arriba siguen siendo obligatorios.
+        continue-on-error: true
         if: ${{ !github.event.pull_request.head.repo.fork && env.CODECOV_TOKEN != '' && hashFiles('artifacts/coverage-js/lcov.info') != '' }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
@@ -104,15 +113,19 @@ jobs:
           files: ./artifacts/coverage-js/lcov.info
           flags: js
           disable_search: true
-          fail_ci_if_error: true
+          fail_ci_if_error: false
 
   plugin-check:
     name: Plugin Check
     # Después de `ci` a propósito: los dos usan wp-env con los puertos fijos de
     # snippet-app.json, y en un runner propio (PSE_RUNNER) dos jobs a la vez en
     # la misma máquina se pisarían. En los de GitHub cada job tiene su máquina,
-    # pero esperar es más barato que depender de eso.
+    # pero esperar es más barato que depender de eso. El grupo es el mismo que
+    # el de `ci` para que tampoco coincidan dos ejecuciones distintas.
     needs: [ci]
+    concurrency:
+      group: wp-env-${{ github.repository }}
+      cancel-in-progress: false
     runs-on: ${{ vars.PSE_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 25
     permissions:
@@ -180,6 +193,8 @@ jobs:
       - name: Subir la cobertura PHP a Codecov
         # Se salta cuando no hay token, que es la condición de verdad; el PR de
         # un fork no lo recibe. En un push no hay contexto de pull request.
+        # Informativo como el de JavaScript: una caída de Codecov no bloquea.
+        continue-on-error: true
         if: ${{ !github.event.pull_request.head.repo.fork && env.CODECOV_TOKEN != '' }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
@@ -188,7 +203,7 @@ jobs:
           files: ./coverage.xml
           flags: php
           disable_search: true
-          fail_ci_if_error: true
+          fail_ci_if_error: false
 
   # La regla de la rama exige este único check: no puede dar verde si un job
   # obligatorio falla o se queda sin ejecutar. `always()` lo corre igualmente
