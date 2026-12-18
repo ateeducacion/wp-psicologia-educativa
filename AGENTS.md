@@ -50,6 +50,7 @@ src/Pse/
 ├── App.php                   Engancha cada módulo, una sola vez
 ├── Domain/Vocabulary.php     Listas cerradas: asuntos (filtro `pse_subjects`) y estados
 ├── Domain/Stats.php          Los recuentos de la pantalla de estadísticas
+├── Domain/Backup.php         La copia de datos de antes de cada despliegue: `GET /pse/v1/backup`, solo lectura
 ├── Centre/CentreCatalogue*.php  La copia local del catálogo de centros y su ajuste (ADR-0007)
 ├── Centre/Zones.php          Qué centros tiene cada zona y quién la atiende (ADR-0004)
 ├── Access/Access.php         La única guarda: capacidades, centro de la cuenta, quién ve y quién cambia (ADR-0005)
@@ -90,10 +91,32 @@ Ni una capa más. Si crees que hace falta otra, escribe la ADR primero.
 | Comprobar el código como lo revisaría WordPress.org | `make check-plugin` (errores **y avisos**) |
 | Publicar una versión | `make release` (tras cerrar el bloque del CHANGELOG) |
 | Llevar un snippet al sitio de destino | `npm run snippets -- …`, siguiendo la skill `wp-code-snippets`: `list` → `diff` → `pull` → `push --dry-run` → `push --yes` solo con aprobación expresa |
+| Antes de cualquier `push --yes` de snippets | `npm run backup`, y comprobar que el fichero de `.local/backups/` tiene lo que dice ([más abajo](#copia-de-los-datos-antes-de-desplegar)) |
 
 Sitio local: <http://localhost:8958> (`admin` / `password`). Tests en el 8959.
 Los puertos son otros que los de los aplicativos hermanos para poder tenerlos arrancados a la vez.
 Cuentas de prueba (`password`): `direccion`, `direccion2`, `psicologia`, `psicologia2` y `coordinacion`.
+
+### Copia de los datos antes de desplegar
+
+Antes de **cualquier** `npm run snippets -- push … --yes` se hace una copia de
+los datos del sitio de destino:
+
+```bash
+npm run backup            # usa el .env de npm run snippets; --env-file otro.env si hace falta
+```
+
+Pide `GET /pse/v1/backup` (solo lectura, cuenta de administración) y escribe
+`.local/backups/datos-AAAAMMDD-HHMM.json` con las opciones `pse_*`, las
+solicitudes con sus campos —también las de la papelera— y la meta `pse_*` de las
+cuentas. Imprime la ruta, el tamaño y los recuentos: **se comprueba que el
+fichero existe y que los recuentos tienen sentido** (que haya solicitudes si el
+sitio las tiene, que estén las listas de zonas) antes de seguir. Si el comando
+falla, no se despliega.
+
+El **primer despliegue** de una versión con esta ruta aún no la tiene en el
+sitio: esa vez la copia es el `pull` del snippet que se va a sustituir, y desde
+la siguiente, `npm run backup`.
 
 ---
 

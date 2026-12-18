@@ -10,6 +10,7 @@ namespace Pse;
 use Pse\Access\Access;
 use Pse\Centre\CentreCatalogueSync;
 use Pse\Centre\CentreSettings;
+use Pse\Domain\Backup;
 use Pse\Notifications\Mailer;
 use Pse\PostType\Requests;
 use Pse\PublicFront\Screen;
@@ -46,6 +47,7 @@ final class App {
 		add_action( 'init', array( Access::class, 'sync_zone_role' ), 12 );
 		add_action( 'init', array( Access::class, 'sync_requester_role' ), 12 );
 		Mailer::register();
+		Backup::register();
 
 		// La portada del sitio es el aplicativo: sin sesión, al acceso.
 		Screen::register();

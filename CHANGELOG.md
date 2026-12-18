@@ -8,6 +8,12 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
+## [0.4.2] — 2026-12-18
+
+### Añadido
+
+- **Copia de los datos antes de cada despliegue**: una ruta REST de solo lectura, `GET /pse/v1/backup`, solo para la administración del sitio, que devuelve la versión, la fecha, las opciones del aplicativo, todas las solicitudes con sus campos (también las de la papelera) y la meta `pse_` de las cuentas. `npm run backup` la pide con la sesión de `npm run snippets` y la guarda en `.local/backups/datos-AAAAMMDD-HHMM.json`. `AGENTS.md` pide hacerla antes de cualquier `push --yes`. El bundle define `PSE_VERSION` con la versión del CHANGELOG
+
 ## [0.4.0] — 2026-12-09
 
 ### Añadido

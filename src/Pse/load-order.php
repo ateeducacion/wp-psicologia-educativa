@@ -18,6 +18,7 @@
 return array(
 	'Domain/Vocabulary.php',
 	'Domain/Stats.php',
+	'Domain/Backup.php',
 	'Centre/CentreCatalogue.php',
 	'Centre/CentreCatalogueSync.php',
 	'Centre/CentreSettings.php',
