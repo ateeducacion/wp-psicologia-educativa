@@ -8,6 +8,16 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
+## [0.4.1] — 2026-12-18
+
+### Añadido
+
+- **Historial de las listas de «Zonas»**: cada guardado que cambia algo guarda antes la versión que sustituye, con quién la sustituyó y cuándo; se conservan las veinte últimas. La pantalla dice quién hizo la última modificación y, en «Versiones anteriores», cuántas líneas tenía cada lista y un botón «Restaurar esta versión», que también queda en el historial (ADR-0013)
+
+### Corregido
+
+- **Una lista de «Zonas» ya no se vacía sin querer**: si al guardar una lista que tenía líneas llega vacía o con menos de la mitad, no se guarda; la pantalla avisa, devuelve lo que se pegó y pide marcar «Sí, quiero sustituir la lista» (ADR-0013)
+
 ## [0.4.0] — 2026-12-09
 
 ### Añadido

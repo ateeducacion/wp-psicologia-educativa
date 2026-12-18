@@ -7,6 +7,8 @@
 
 namespace Pse\Centre;
 
+use Pse\Access\Requesters;
+
 /**
  * La zona de un centro es su equipo de orientación de zona, que dice el
  * catálogo de centros (ADR-0004, adenda). Quien coordina pega tres listas:
@@ -27,6 +29,13 @@ final class Zones {
 	public const OPTION_CENTRE_STAFF = 'pse_centre_staff';
 
 	public const OPTION_TEXTS = 'pse_zone_lists_text';
+
+	public const OPTION_HISTORY = 'pse_zone_lists_history';
+
+	/**
+	 * How many replaced versions the history keeps.
+	 */
+	public const HISTORY_SIZE = 20;
 
 	/**
 	 * The pasted lists, by form field.
@@ -353,5 +362,103 @@ final class Zones {
 			}
 		}
 		return implode( "\n", $lines );
+	}
+
+	/**
+	 * Every list of the «Zonas» screen as it reads now, form field => text.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function lists(): array {
+		$out = array();
+		foreach ( self::FIELDS as $field ) {
+			$out[ $field ] = self::text( $field );
+		}
+		$out[ Requesters::FIELD ] = Requesters::text();
+		return $out;
+	}
+
+	/**
+	 * The replaced versions, newest first.
+	 *
+	 * Cada entrada es la versión que se sustituyó, con quién la sustituyó y
+	 * cuándo: la primera dice, por tanto, quién hizo el último cambio.
+	 *
+	 * @return array<int, array{user_id:int, user:string, time:int, texts:array<string, string>}>
+	 */
+	public static function history(): array {
+		$raw = get_option( self::OPTION_HISTORY, array() );
+		return is_array( $raw ) ? array_values( $raw ) : array();
+	}
+
+	/**
+	 * Non-blank lines of a list.
+	 *
+	 * @param string $text List.
+	 * @return int
+	 */
+	public static function lines( string $text ): int {
+		return count( array_filter( array_map( 'trim', (array) preg_split( '/\R/', $text ) ), 'strlen' ) );
+	}
+
+	/**
+	 * Lists that would be left empty or with less than half their lines.
+	 *
+	 * Es el aviso que pide confirmación antes de guardar: un guardado con una
+	 * lista vaciada por error deja sin ver las solicitudes a quien las atiende.
+	 *
+	 * @param array<string, string> $texts Form field => new text.
+	 * @return string[] Form fields.
+	 */
+	public static function shrunk( array $texts ): array {
+		$current = self::lists();
+		$out     = array();
+		foreach ( $texts as $field => $text ) {
+			$before = self::lines( (string) ( $current[ $field ] ?? '' ) );
+			if ( $before > 0 && self::lines( (string) $text ) * 2 < $before ) {
+				$out[] = (string) $field;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Store the lists of the «Zonas» screen, keeping the version they replace.
+	 *
+	 * Una lista que no llega se queda como estaba.
+	 *
+	 * @param array<string, string> $texts Form field => pasted text.
+	 * @return bool Whether anything changed.
+	 */
+	public static function store( array $texts ): bool {
+		$current = self::lists();
+		$new     = array();
+		foreach ( $current as $field => $text ) {
+			$new[ $field ] = isset( $texts[ $field ] ) ? sanitize_textarea_field( (string) $texts[ $field ] ) : $text;
+		}
+		$texts = $new;
+		if ( $texts === $current ) {
+			return false;
+		}
+		$user    = wp_get_current_user();
+		$history = self::history();
+		array_unshift(
+			$history,
+			array(
+				'user_id' => (int) $user->ID,
+				'user'    => (string) $user->user_login,
+				'time'    => time(),
+				'texts'   => $current,
+			)
+		);
+		update_option( self::OPTION_HISTORY, array_slice( $history, 0, self::HISTORY_SIZE ), false );
+		self::save(
+			self::parse_centres( $texts['pse_centres'] ),
+			self::parse_staff( $texts['pse_staff'] ),
+			self::parse_centre_staff( $texts['pse_centre_staff'] ),
+			array_intersect_key( $texts, array_flip( self::FIELDS ) )
+		);
+		Requesters::save( $texts[ Requesters::FIELD ] );
+		return true;
 	}
 }
