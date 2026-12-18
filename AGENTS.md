@@ -32,7 +32,6 @@ va la puesta en marcha, en [PLAN-0001](docs/plan/PLAN-0001-puesta-en-marcha.md).
 ```
 src/Pse/                 El aplicativo, modular. Lo único que se edita a mano.
 snippets/                Lo que se pega en Code Snippets: el bundle generado y el snippet de roles.
-build/                   El envoltorio de Plugin Check.
 scripts/                 Provisión, datos de demostración y comprobaciones.
 vendor/ateeducacion/wp-snippet-app-kit/  El kit: empaquetador, sincronización, Makefile, presets y CI.
 scripts/mu-plugins/      Herramientas solo de desarrollo: cuentas de prueba y cambio de usuario.
@@ -89,6 +88,8 @@ Ni una capa más. Si crees que hace falta otra, escribe la ADR primero.
 | Probar sin Docker | `make playground` |
 | Antes de commit/PR | `make check` |
 | Comprobar el código como lo revisaría WordPress.org | `make check-plugin` (errores **y avisos**) |
+| Verificar referencias, skills y bundles | `make check-kit` |
+| Controles de CI sobre el sitio ya provisionado | `make check-wp-env` |
 | Publicar una versión | `make release` (tras cerrar el bloque del CHANGELOG) |
 | Llevar un snippet al sitio de destino | `npm run snippets -- …`, siguiendo la skill `wp-code-snippets`: `list` → `diff` → `pull` → `push --dry-run` → `push --yes` solo con aprobación expresa |
 
@@ -146,9 +147,7 @@ Si es tu caso, dos consecuencias para ti:
 - **Prefijo:** `pse_` / `PSE_`; namespace `Pse`; snippets `PSE — …`.
 - **Estilo:** WPCS (`wp-coding-standards/wpcs`, `<rule ref="WordPress">`),
   tabuladores, Yoda conditions, escape de salida. `make lint` / `make fix`.
-  Cubre `src/`, `snippets/`, `scripts/`, `tests/` **y `build/`**; en `build/` se
-  apagan solo las reglas que exigen `WP_Filesystem`, porque esos guiones corren
-  desde la línea de órdenes y ahí no hay WordPress.
+  Cubre `src/`, `snippets/`, `scripts/` y `tests/`.
 - **`declare(strict_types=1)` está prohibido** (ver arriba).
 - **Aplicativo:** editar solo `src/Pse/`; no editar a mano
   `snippets/*.bundle.php` (regenerar con `make bundle`).
@@ -160,18 +159,21 @@ Si es tu caso, dos consecuencias para ti:
   encolado. **Nunca se inlinean en el bundle.** El CDN **no** es un problema en
   este proyecto: es el camino
   (ADR-0002).
-- **CI:** `ci.yml` llama a `app-ci.yml` del kit por la etiqueta de su versión
-  ([ADR-0013](docs/adr/ADR-0013-el-kit-solo-se-instala-en-desarrollo.md)) y añade los jobs propios: tests de JavaScript, Plugin Check,
-  Codecov, privacidad y provisión. El workflow común corre los mismos objetivos
-  de `make` que se usan a mano, así que lo que pasa en local pasa en CI. PHPMD
-  corre dentro del workflow común. Además, `phpmd.yml` guarda el informe SARIF
+- **CI:** `ci.yml` llama a `app-ci.yml` del kit ([ADR-0013](docs/adr/ADR-0013-el-kit-solo-se-instala-en-desarrollo.md)).
+  `make check-kit` verifica las referencias de Composer, CI y Playground,
+  las skills y los bundles. Durante el borrador se fija un commit integrado.
+  `ci / test` ejecuta `make check-wp-env` tras provisionar y antes de medir
+  la cobertura. Cualquier error o aviso de Plugin Check hace fallar el job.
+  PHPUnit también se ejecuta en multisitio antes de la cobertura en sitio único.
+  Los controles propios incluyen privacidad, provisión y JavaScript.
+  PHPMD corre en el workflow común. Además, `phpmd.yml` guarda el informe SARIF
   en cada ejecución y los viernes. Un job aislado lo envía a Code Scanning en
   los PR del repositorio y en la rama principal. El informe es obligatorio y
   el envío es informativo.
 - **`main` está protegida** por un ruleset de GitHub
   (ADR-0002):
   solo se mezcla por PR y con el check `summary` en verde, que agrupa
-  `ci / lint`, `ci / test`, `Comprobaciones propias`, el informe PHPMD y `Plugin Check`. Codecov
+  `ci / lint`, `ci / test`, `Comprobaciones propias` y el informe PHPMD. Codecov
   es informativo y no bloquea. Es el mismo modelo que el kit, sin
   aprobaciones obligatorias porque el repositorio lo mantiene una sola
   persona. Es configuración del repositorio, no código. `ci.yml` corre en
@@ -306,7 +308,7 @@ que buscan. Sin ese fichero solo se aplican las genéricas, y el script lo avisa
 ## Definición de hecho
 
 1. `make lint` sin errores.
-2. `make test` sin fallos, y `make check-plugin` sin errores de Plugin Check.
+2. `make test` sin fallos, y `make check-plugin` sin errores ni avisos de Plugin Check.
 3. `make bundle` genera un bundle que pasa `php -l`, y `make check-snippets`
    pasa con el entorno arrancado.
 4. `make up` / provisión OK (<http://localhost:8958>, `admin` / `password`).

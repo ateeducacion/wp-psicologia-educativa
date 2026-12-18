@@ -12,7 +12,8 @@ en el sitio de destino se hace después.
 
 ### Cambiado
 
-- **El desarrollo pasa al kit `wp-snippet-app-kit` v1.0.0**: el empaquetador, la sincronización con Code Snippets, el `Makefile` común, los presets de PHPCS, PHPMD y PHPUnit y el workflow de CI son los compartidos (ADR-0013). El bundle cambia solo donde ya estaba previsto: una línea en blanco antes de la guarda de doble carga, un espacio al final de una línea y la descripción de la cabecera. El nombre, el ámbito, la prioridad, la etiqueta y el estado en Code Snippets no cambian.
+- El kit se encarga de Plugin Check y de validar el informe. `make check-kit` verifica las referencias y los archivos generados. `make check-wp-env` aprovecha la provisión de PHPUnit. En Psicología también corre la suite con `WP_MULTISITE=1`. Así se prueba el alta de una persona que aún no pertenece al sitio. La cobertura se sigue midiendo en sitio único.
+- **El desarrollo pasa al kit `wp-snippet-app-kit`**. El empaquetador, la sincronización con Code Snippets, el `Makefile` común, los presets de PHPCS, PHPMD y PHPUnit y el workflow de CI son los compartidos (ADR-0013). El bundle cambia solo donde ya estaba previsto: una línea en blanco antes de la guarda de doble carga, un espacio al final de una línea y la descripción de la cabecera. El nombre, el ámbito, la prioridad, la etiqueta y el estado en Code Snippets no cambian.
 - PHP mínimo 8.3 en `composer.json`, `.phpcs.xml.dist` y la documentación.
 - `summary` exige también el informe SARIF de PHPMD. Se conserva el análisis semanal y la comparación con `main` en Code Scanning.
 

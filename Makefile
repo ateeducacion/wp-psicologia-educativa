@@ -19,7 +19,8 @@
 WP_ENV = npx @wordpress/env
 
 SNIPPET_APP_OVERRIDES =
-SNIPPET_APP_CHECK = check-public check-provision test-js test-plugin-check
+SNIPPET_APP_CHECK = check-public check-provision test-js
+PLUGIN_CHECK_SLUG = pse-psicologia
 
 include vendor/ateeducacion/wp-snippet-app-kit/make/common.mk
 
@@ -56,63 +57,16 @@ seed-demo: start-if-not-running ## Rehace los datos de demostración: usuarios, 
 test-js: ## Ejecuta los tests unitarios de los guiones de assets/js (Vitest)
 	npm run test:js
 
-test-plugin-check: ## Prueba el veredicto de Plugin Check sin arrancar wp-env
-	sh tests/shell/test-check-plugin-report.sh
-
 check-public: ## Comprueba que no se filtra nada que no pueda ir a un repositorio público
 	node scripts/check-public.mjs
 
 check-provision: ## Comprueba que la provisión propaga los fallos obligatorios
 	node scripts/check-provision.mjs
 
-# ─── Plugin Check ─────────────────────────────────────────────────────────────
-#
-# Plugin Check son las comprobaciones con las que WordPress.org revisa un
-# plugin: escapado tardío, saneado, consultas directas, i18n, encolados. Este
-# repositorio **no es un plugin** (ADR-0001) y no va a serlo, pero el código sí
-# es el mismo que corre dentro de WordPress, así que las comprobaciones valen.
-#
-# Para poder pasarlas se monta un envoltorio **desechable**: una carpeta de
-# plugin con una cabecera de mentira y los snippets dentro, que se crea, se
-# revisa y se borra. Nada de eso entra en el repositorio ni se despliega.
-#
-# Dos comprobaciones quedan fuera, y por escrito:
-#
-#   plugin_readme     No hay readme.txt ni lo va a haber: esto no se sube al
-#                     directorio de WordPress.org. AGENTS.md lo prohíbe.
-#   offloading_files  Las librerías se cargan desde jsDelivr con SRI, y es una
-#                     decisión tomada (ADR-0002), no un descuido.
-#
-# **Los avisos también tumban.** No se pasa `--ignore-warnings`: con esas dos
-# exclusiones el código sale a cero avisos, así que tragárselos solo serviría
-# para que el primero que aparezca no lo vea nadie. Y por eso el recuento mira
-# ERROR **y** WARNING: quitar la bandera sin contar los avisos habría sido no
-# quitarla.
-
-PLUGIN_CHECK_SLUG = pse-psicologia
-PLUGIN_CHECK_DIR = .pse-plugin-check
-
-check-plugin: start-if-not-running bundle ## Pasa WordPress Plugin Check sobre el código de los snippets
-	@$(WP_ENV) run cli wp plugin is-installed plugin-check || $(WP_ENV) run cli wp plugin install plugin-check --color
-	@$(WP_ENV) run cli wp plugin is-active plugin-check || $(WP_ENV) run cli wp plugin activate plugin-check --color
-	@rm -rf $(PLUGIN_CHECK_DIR)
-	@mkdir -p $(PLUGIN_CHECK_DIR)/$(PLUGIN_CHECK_SLUG)
-	@cp snippets/*.php $(PLUGIN_CHECK_DIR)/$(PLUGIN_CHECK_SLUG)/
-	@php build/plugin-check-wrapper.php $(PLUGIN_CHECK_DIR)/$(PLUGIN_CHECK_SLUG)/$(PLUGIN_CHECK_SLUG).php
-	@$(WP_ENV) run cli sh -c "rm -rf wp-content/plugins/$(PLUGIN_CHECK_SLUG) && cp -R $(APP_MOUNT)/$(PLUGIN_CHECK_DIR)/$(PLUGIN_CHECK_SLUG) wp-content/plugins/$(PLUGIN_CHECK_SLUG)" > /dev/null
-	@echo "Pasando WordPress Plugin Check..."
-	@INFORME=$$(mktemp); \
-	$(WP_ENV) run cli wp plugin check $(PLUGIN_CHECK_SLUG) \
-		--exclude-checks=plugin_readme,offloading_files \
-		--format=ctrf > "$$INFORME"; \
-	ESTADO=$$?; \
-	cat "$$INFORME"; \
-	php scripts/check-plugin-report.php "$$ESTADO" "$$INFORME"; \
-	VEREDICTO=$$?; \
-	rm -f "$$INFORME"; \
-	$(WP_ENV) run cli rm -rf wp-content/plugins/$(PLUGIN_CHECK_SLUG) > /dev/null 2>&1 || true; \
-	rm -rf $(PLUGIN_CHECK_DIR); \
-	exit $$VEREDICTO
+.PHONY: check-wp-env
+check-wp-env: check-plugin
+	@# The non-member requester case needs a multisite network.
+	$(WP_ENV) run tests-cli --env-cwd="$(APP_MOUNT)" env WP_MULTISITE=1 ./vendor/bin/phpunit
 
 # ─── Publicación ─────────────────────────────────────────────────────────────
 
