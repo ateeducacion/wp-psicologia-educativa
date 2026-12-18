@@ -161,16 +161,17 @@ Si es tu caso, dos consecuencias para ti:
   este proyecto: es el camino
   (ADR-0002).
 - **CI:** `ci.yml` llama a `app-ci.yml` del kit por la etiqueta de su versión
-  (ADR-0002) y añade los jobs propios: tests de JavaScript, Plugin Check,
+  ([ADR-0013](docs/adr/ADR-0013-el-kit-solo-se-instala-en-desarrollo.md)) y añade los jobs propios: tests de JavaScript, Plugin Check,
   Codecov, privacidad y provisión. El workflow común corre los mismos objetivos
   de `make` que se usan a mano, así que lo que pasa en local pasa en CI. PHPMD
-  corre dentro de ese workflow común; ya no sube su informe SARIF a code
-  scanning, así que sus avisos se ven en el log del job, no en la pestaña
-  Security.
+  corre dentro del workflow común. Además, `phpmd.yml` guarda el informe SARIF
+  en cada ejecución y los viernes. Un job aislado lo envía a Code Scanning en
+  los PR del repositorio y en la rama principal. El informe es obligatorio y
+  el envío es informativo.
 - **`main` está protegida** por un ruleset de GitHub
   (ADR-0002):
   solo se mezcla por PR y con el check `summary` en verde, que agrupa
-  `ci / lint`, `ci / test`, `Comprobaciones propias` y `Plugin Check`. Codecov
+  `ci / lint`, `ci / test`, `Comprobaciones propias`, el informe PHPMD y `Plugin Check`. Codecov
   es informativo y no bloquea. Es el mismo modelo que el kit, sin
   aprobaciones obligatorias porque el repositorio lo mantiene una sola
   persona. Es configuración del repositorio, no código. `ci.yml` corre en
