@@ -24,6 +24,11 @@ final class Actions {
 	public const NONCE = '_pse_nonce';
 
 	/**
+	 * Checkbox that confirms replacing a list with a much shorter one.
+	 */
+	public const CONFIRM = 'pse_confirm';
+
+	/**
 	 * The hidden fields every form carries.
 	 *
 	 * @param string $action Action slug.
@@ -52,9 +57,10 @@ final class Actions {
 	public static function handle(): string {
 		$action   = sanitize_key( self::posted( self::FIELD ) );
 		$handlers = array(
-			'create' => 'create',
-			'status' => 'status',
-			'zones'  => 'zones',
+			'create'  => 'create',
+			'status'  => 'status',
+			'zones'   => 'zones',
+			'restore' => 'restore',
 		);
 		$nonce    = self::posted( self::NONCE );
 		if ( ! isset( $handlers[ $action ] ) || ! wp_verify_nonce( $nonce, 'pse_' . $action ) ) {
@@ -121,21 +127,60 @@ final class Actions {
 		foreach ( Zones::FIELDS as $field ) {
 			$texts[ $field ] = self::posted( $field );
 		}
-		Zones::save(
-			Zones::parse_centres( $texts['pse_centres'] ),
-			Zones::parse_staff( $texts['pse_staff'] ),
-			Zones::parse_centre_staff( $texts['pse_centre_staff'] ),
-			$texts
-		);
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- handle() verified the nonce.
 		if ( isset( $_POST[ Requesters::FIELD ] ) ) {
-			Requesters::save( self::posted( Requesters::FIELD ) );
+			$texts[ Requesters::FIELD ] = self::posted( Requesters::FIELD );
 		}
+		// Una lista que se vacía o pierde más de la mitad de sus líneas no se
+		// guarda sin confirmarlo: lo que se pegó vuelve al formulario.
+		if ( '' === self::posted( self::CONFIRM ) && Zones::shrunk( $texts ) ) {
+			set_transient( self::draft_key(), $texts, 10 * MINUTE_IN_SECONDS );
+			return Screen::url(
+				array(
+					Screen::ARG_TAB    => 'zones',
+					Screen::ARG_NOTICE => 'shrunk',
+				)
+			);
+		}
+		Zones::store( $texts );
 		return Screen::url(
 			array(
 				Screen::ARG_TAB    => 'zones',
 				Screen::ARG_NOTICE => 'saved',
 			)
 		);
+	}
+
+	/**
+	 * The coordination stores again a version of the zone lists, found by when it was replaced.
+	 *
+	 * @return string
+	 */
+	private static function restore(): string {
+		$done = false;
+		$time = absint( self::posted( 'pse_version' ) );
+		foreach ( current_user_can( Access::CAP_ZONES ) ? Zones::history() : array() as $entry ) {
+			if ( (int) ( $entry['time'] ?? 0 ) === $time && is_array( $entry['texts'] ?? null ) ) {
+				// Pasa por el mismo guardado: la restauración también queda en el historial.
+				Zones::store( $entry['texts'] );
+				$done = true;
+				break;
+			}
+		}
+		return Screen::url(
+			array(
+				Screen::ARG_TAB    => 'zones',
+				Screen::ARG_NOTICE => $done ? 'restored' : 'denied',
+			)
+		);
+	}
+
+	/**
+	 * Transient with the lists a user posted and the guard held back.
+	 *
+	 * @return string
+	 */
+	public static function draft_key(): string {
+		return 'pse_zones_draft_' . get_current_user_id();
 	}
 }

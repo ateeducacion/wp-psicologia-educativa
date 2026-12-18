@@ -493,20 +493,75 @@ final class Views {
 	}
 
 	/**
+	 * Labels of the lists of «Zonas», by form field.
+	 */
+	private const LIST_LABELS = array(
+		'pse_staff'        => 'Profesionales de cada zona',
+		'pse_centre_staff' => 'Profesional de cada centro',
+		'pse_centres'      => 'Centros con otra zona',
+		'pse_requesters'   => 'Personas autorizadas a solicitar',
+	);
+
+	/**
+	 * Who changed the zone lists last, and the versions they replaced.
+	 *
+	 * @return string
+	 */
+	private static function zones_history(): string {
+		$history = Zones::history();
+		if ( ! $history ) {
+			return '';
+		}
+		$who  = static function ( array $entry ): string {
+			$user  = get_userdata( (int) ( $entry['user_id'] ?? 0 ) );
+			$name  = $user ? $user->display_name : '';
+			$login = (string) ( $entry['user'] ?? '' );
+			return '' === $name || $name === $login ? $login : $name . ' (' . $login . ')';
+		};
+		$when = static function ( array $entry ): string {
+			return (string) wp_date( 'd/m/Y H:i', (int) ( $entry['time'] ?? 0 ) );
+		};
+		$out  = '<p class="pse-note">' . esc_html( 'Última modificación: ' . $who( $history[0] ) . ', ' . $when( $history[0] ) . '.' ) . '</p>';
+		$out .= '<details class="pse-note mb-3"><summary>' . esc_html( 'Versiones anteriores (' . count( $history ) . ')' ) . '</summary><ol class="list-unstyled">';
+		foreach ( $history as $entry ) {
+			$counts = array();
+			foreach ( self::LIST_LABELS as $field => $label ) {
+				$counts[] = $label . ': ' . Zones::lines( (string) ( $entry['texts'][ $field ] ?? '' ) );
+			}
+			$out .= '<li class="mb-2">' . esc_html( 'La sustituyó ' . $who( $entry ) . ' el ' . $when( $entry ) . '. Líneas — ' . implode( '; ', $counts ) . '.' );
+			$out .= '<form method="post" class="d-inline ms-2" action="' . esc_url( home_url( '/' ) ) . '">' . Actions::fields( 'restore' ) . '<input type="hidden" name="pse_version" value="' . esc_attr( (string) (int) ( $entry['time'] ?? 0 ) ) . '"><button class="btn btn-sm btn-outline-secondary" type="submit">Restaurar esta versión</button></form></li>';
+		}
+		return $out . '</ol></details>';
+	}
+
+
+	/**
 	 * The lists that say where each request goes, who sees it and who may ask.
 	 *
 	 * @return array<string, string>
 	 */
 	private static function zones(): array {
-		$body    = '<form method="post" action="' . esc_url( home_url( '/' ) ) . '">' . Actions::fields( 'zones' ) . '<div class="row g-3">';
+		$draft = get_transient( Actions::draft_key() );
+		delete_transient( Actions::draft_key() );
+		$lists = Zones::lists();
+		$draft = is_array( $draft ) ? array_intersect_key( $draft, $lists ) : array();
+		$lists = array_map( 'strval', $draft + $lists );
+		$body  = self::zones_history();
+		$body .= '<form method="post" action="' . esc_url( home_url( '/' ) ) . '">' . Actions::fields( 'zones' );
+		$held  = $draft ? Zones::shrunk( $draft ) : array();
+		if ( $held ) {
+			$body .= '<div class="alert alert-warning" role="alert"><p>' . esc_html( 'Estas listas se quedan vacías o pierden más de la mitad de sus líneas: ' . implode( ', ', array_intersect_key( self::LIST_LABELS, array_flip( $held ) ) ) . '. Si alguien deja de figurar en ellas, deja de ver sus solicitudes.' ) . '</p>';
+			$body .= '<div class="form-check"><input class="form-check-input" type="checkbox" id="pse-confirm" name="' . esc_attr( Actions::CONFIRM ) . '" value="1"><label class="form-check-label" for="pse-confirm">Sí, quiero sustituir la lista</label></div></div>';
+		}
+		$body   .= '<div class="row g-3">';
 		$body   .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-staff">Profesionales de cada zona</label></h2><p class="form-text">Una línea por profesional: la zona, punto y coma y su correo, el de la cuenta con la que entra. Ve las solicitudes de toda la zona.</p>';
-		$body   .= '<textarea class="form-control font-monospace" id="pse-staff" name="pse_staff" rows="14" placeholder="Zona 1; profesional@example.org">' . esc_textarea( Zones::text( 'pse_staff' ) ) . '</textarea></div></div>';
+		$body   .= '<textarea class="form-control font-monospace" id="pse-staff" name="pse_staff" rows="14" placeholder="Zona 1; profesional@example.org">' . esc_textarea( $lists['pse_staff'] ) . '</textarea></div></div>';
 		$body   .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-centre-staff">Profesional de cada centro</label></h2><p class="form-text">Una línea por centro y profesional: código del centro, punto y coma y su correo. El aviso de una solicitud llega solo a quien atiende el centro; si el centro no está aquí, llega a toda su zona.</p>';
-		$body   .= '<textarea class="form-control font-monospace" id="pse-centre-staff" name="pse_centre_staff" rows="14" placeholder="90000001; profesional@example.org">' . esc_textarea( Zones::text( 'pse_centre_staff' ) ) . '</textarea></div></div>';
+		$body   .= '<textarea class="form-control font-monospace" id="pse-centre-staff" name="pse_centre_staff" rows="14" placeholder="90000001; profesional@example.org">' . esc_textarea( $lists['pse_centre_staff'] ) . '</textarea></div></div>';
 		$body   .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-centres">Centros con otra zona</label></h2><p class="form-text">La zona de cada centro sale del catálogo de centros. Aquí solo van los que no la tienen o la tienen distinta. Una línea por centro: código del centro, punto y coma y la zona.</p>';
-		$body   .= '<textarea class="form-control font-monospace" id="pse-centres" name="pse_centres" rows="14" placeholder="90000001; Zona 1">' . esc_textarea( Zones::text( 'pse_centres' ) ) . '</textarea></div></div>';
+		$body   .= '<textarea class="form-control font-monospace" id="pse-centres" name="pse_centres" rows="14" placeholder="90000001; Zona 1">' . esc_textarea( $lists['pse_centres'] ) . '</textarea></div></div>';
 		$body   .= '<div class="col-lg-6"><div class="pse-card h-100"><h2><label for="pse-requesters">Personas autorizadas a solicitar</label></h2><p class="form-text">Quien no tiene el perfil de dirección y puede solicitar por un centro: la dirección de un centro que el acceso no reconoce, o la persona en quien la dirección delega. Una línea por persona: su usuario o su correo, punto y coma y el código del centro. Para dar de baja, se borra su línea.</p>';
-		$body   .= '<textarea class="form-control font-monospace" id="pse-requesters" name="pse_requesters" rows="14" placeholder="usuario; 90000001 # Orientación, delegación de la dirección">' . esc_textarea( Requesters::text() ) . '</textarea>';
+		$body   .= '<textarea class="form-control font-monospace" id="pse-requesters" name="pse_requesters" rows="14" placeholder="usuario; 90000001 # Orientación, delegación de la dirección">' . esc_textarea( $lists[ Requesters::FIELD ] ) . '</textarea>';
 		$missing = Requesters::without_account();
 		if ( $missing ) {
 			$body .= '<details class="form-text mt-2"><summary>' . esc_html( 'Sin cuenta en el sitio todavía (' . count( $missing ) . ')' ) . '</summary><p>Lo normal es que aún no hayan entrado nunca; si ya han entrado, revise cómo está escrito su usuario o su correo.</p><p class="font-monospace">' . esc_html( implode( ' · ', $missing ) ) . '</p></details>';
