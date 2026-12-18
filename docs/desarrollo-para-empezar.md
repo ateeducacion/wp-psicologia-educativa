@@ -36,7 +36,7 @@ Son siete cosas. Se instalan una vez y ya está.
 |---|---|---|
 | **Docker Desktop** | Levanta un WordPress de mentira en tu ordenador | 4.30 |
 | **Node.js** | Herramientas del entorno | **22** (lo dice `.nvmrc`) |
-| **PHP** | El lenguaje del proyecto; lo usan las comprobaciones | **8.1** |
+| **PHP** | El lenguaje del proyecto; lo usan las comprobaciones | **8.3** |
 | **Composer** | Instala las librerías de PHP | 2.5 |
 | **git** | Guarda el historial de cambios | 2.39 |
 | **gh** | El cliente de GitHub: sirve para crear los PR desde la terminal | 2.40 |
@@ -431,7 +431,7 @@ Cinco cosas. Ninguna tiene excepciones.
 2. **No subir nada a `main`.** Ni `git push origin main`, ni fusionar tu propio
    PR, ni `gh pr merge`. Siempre rama + PR + revisión de otra persona. GitHub
    lo impide además por su cuenta: `main` está protegida y rechaza el `push`
-   directo y el PR sin aprobación.
+   directo y el PR con el resumen del CI en rojo.
 3. **No subir ficheros con datos personales.** Ni exportaciones de
    inscripciones, ni listados con nombres, correos, DNI o teléfonos, ni
    capturas donde se lean. Ni en el repositorio, ni en un PR, ni en un
