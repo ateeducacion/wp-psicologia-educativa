@@ -6,7 +6,7 @@
  * Priority: 15
  *
  * @package Pse
- * @version 0.4.0
+ * @version 0.5.0
  */
 
 // phpcs:disable
@@ -1925,6 +1925,20 @@ final class Access {
 
 
 
+
+
+	public static function can_set_subject( \WP_Post $post, int $user_id = 0 ): bool {
+		$user_id = $user_id ? $user_id : get_current_user_id();
+		return Requests::TYPE === $post->post_type && $user_id && user_can( $user_id, self::CAP_OVERSEE );
+	}
+
+
+
+
+
+
+
+
 	private static function attends( \WP_Post $post, int $user_id ): bool {
 		if ( ! user_can( $user_id, self::CAP_ATTEND ) ) {
 			return false;
@@ -1973,6 +1987,11 @@ final class Requests {
 	public const STATUS        = 'pse_status';
 	public const SCOPE         = 'pse_scope';
 	public const AUTHORIZATION = 'pse_authorization';
+
+
+
+
+	public const SUBJECT_LOG = 'pse_subject_log';
 
 	public const OPTION_SEQUENCE = 'pse_sequence';
 
@@ -2136,6 +2155,49 @@ final class Requests {
 		}
 		update_post_meta( $id, self::STATUS, $status );
 		return true;
+	}
+
+
+
+
+
+
+
+
+
+	public static function set_subject( int $id, string $subject, int $user_id = 0 ): bool {
+		$post = get_post( $id );
+		if ( ! $post instanceof \WP_Post || ! isset( Vocabulary::subjects()[ $subject ] ) || ! Access::can_set_subject( $post, $user_id ) ) {
+			return false;
+		}
+		$before = (string) get_post_meta( $id, self::SUBJECT, true );
+		if ( $before === $subject ) {
+			return true;
+		}
+		$user = get_userdata( $user_id ? $user_id : get_current_user_id() );
+		add_post_meta(
+			$id,
+			self::SUBJECT_LOG,
+			array(
+				'user_id' => (int) $user->ID,
+				'user'    => (string) $user->user_login,
+				'time'    => time(),
+				'from'    => $before,
+				'to'      => $subject,
+			)
+		);
+		update_post_meta( $id, self::SUBJECT, $subject );
+		return true;
+	}
+
+
+
+
+
+
+
+	public static function subject_log( int $id ): array {
+		return array_values( array_filter( (array) get_post_meta( $id, self::SUBJECT_LOG, false ), 'is_array' ) );
 	}
 
 
@@ -2409,6 +2471,7 @@ namespace Pse\PublicFront;
 use Pse\Access\Access;
 use Pse\Access\Requesters;
 use Pse\Centre\Zones;
+use Pse\Domain\Vocabulary;
 use Pse\PostType\Requests;
 
 
@@ -2452,9 +2515,10 @@ final class Actions {
 	public static function handle(): string {
 		$action   = sanitize_key( self::posted( self::FIELD ) );
 		$handlers = array(
-			'create' => 'create',
-			'status' => 'status',
-			'zones'  => 'zones',
+			'create'  => 'create',
+			'status'  => 'status',
+			'subject' => 'subject',
+			'zones'   => 'zones',
 		);
 		$nonce    = self::posted( self::NONCE );
 		if ( ! isset( $handlers[ $action ] ) || ! wp_verify_nonce( $nonce, 'pse_' . $action ) ) {
@@ -2513,6 +2577,25 @@ final class Actions {
 
 
 
+	private static function subject(): string {
+		$subject = sanitize_key( self::posted( 'pse_subject' ) );
+		$notice  = 'subject';
+		if ( isset( Vocabulary::subjects()[ $subject ] ) ) {
+			$notice = Requests::set_subject( absint( self::posted( 'pse_id' ) ), $subject ) ? 'saved' : 'denied';
+		}
+		$back = array( Screen::ARG_TAB => 'all' );
+		foreach ( Views::ALL_FILTERS as $name ) {
+			$back[ 'pse_f_' . $name ] = self::posted( 'pse_f_' . $name );
+		}
+		$back['pse_p'] = self::posted( 'pse_p' );
+		return Screen::url( $back + array( Screen::ARG_NOTICE => $notice ) );
+	}
+
+
+
+
+
+
 	private static function zones(): string {
 		if ( ! current_user_can( Access::CAP_ZONES ) ) {
 			return Screen::url( array( Screen::ARG_NOTICE => 'denied' ) );
@@ -2564,6 +2647,11 @@ use Pse\PostType\Requests;
 
 if ( ! class_exists( 'Pse\PublicFront\Views', false ) ) {
 final class Views {
+
+
+
+
+	public const ALL_FILTERS = array( 'status', 'subject', 'scope', 'zone', 'municipality', 'search' );
 
 
 
@@ -2727,7 +2815,8 @@ final class Views {
 
 
 
-	private static function table( array $posts, array $columns, string $back = '' ): string {
+
+	private static function table( array $posts, array $columns, string $back = '', array $here = array() ): string {
 		$heads = array(
 			'number'        => 'N.º',
 			'date'          => 'Fecha',
@@ -2735,6 +2824,7 @@ final class Views {
 			'municipality'  => 'Municipio',
 			'zone'          => 'Zona',
 			'subject'       => 'Asunto',
+			'correct'       => 'Asunto',
 			'scope'         => 'Tipo',
 			'authorization' => 'Autorización',
 			'status'        => 'Estado',
@@ -2757,6 +2847,7 @@ final class Views {
 				'municipality'  => esc_html( $row['municipality'] ),
 				'zone'          => esc_html( $row['zone'] ),
 				'subject'       => esc_html( Vocabulary::subject_label( $row['subject'] ) ),
+				'correct'       => in_array( 'correct', $columns, true ) ? self::subject_form( $post, $row, $here ) : '',
 				'scope'         => esc_html( Vocabulary::label_in( Vocabulary::scopes(), $row['scope'] ) ),
 				'authorization' => esc_html( Vocabulary::label_in( Vocabulary::authorizations(), $row['authorization'] ) ),
 				'status'        => self::badge( $row['status'] ),
@@ -2792,6 +2883,43 @@ final class Views {
 			$out .= '<option value="' . esc_attr( $state ) . '"' . selected( $state, $row['status'], false ) . '>' . esc_html( $label ) . '</option>';
 		}
 		return $out . '</select><button class="btn btn-sm btn-outline-primary" type="submit">Guardar</button></form>';
+	}
+
+
+
+
+
+
+
+
+
+
+
+
+	private static function subject_form( \WP_Post $post, array $row, array $here ): string {
+		$out  = esc_html( Vocabulary::subject_label( $row['subject'] ) );
+		$log  = Requests::subject_log( $post->ID );
+		$last = end( $log );
+		if ( $last ) {
+			$user = get_userdata( $last['user_id'] );
+			$out .= '<small class="d-block text-secondary">' . esc_html( 'Corregido el ' . wp_date( 'd/m/Y', $last['time'] ) . ' por ' . ( $user ? $user->display_name : $last['user'] ) . '. Antes: ' . Vocabulary::subject_label( $last['from'] ) ) . '</small>';
+		}
+		if ( ! Access::can_set_subject( $post ) ) {
+			return $out;
+		}
+		$id   = 'pse-subject-' . $row['id'];
+		$out .= '<details class="pse-correct"><summary>Corregir<span class="visually-hidden">' . esc_html( ' el asunto de la solicitud ' . $row['number'] ) . '</span></summary>';
+		$out .= '<form class="pse-status-form" method="post" action="' . esc_url( home_url( '/' ) ) . '">' . Actions::fields( 'subject' );
+		$out .= '<input type="hidden" name="pse_id" value="' . esc_attr( (string) $row['id'] ) . '">';
+		foreach ( $here as $name => $value ) {
+			$out .= '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( (string) $value ) . '">';
+		}
+		$out .= '<label class="visually-hidden" for="' . esc_attr( $id ) . '">' . esc_html( 'Asunto de la solicitud ' . $row['number'] ) . '</label>';
+		$out .= '<select class="form-select form-select-sm" id="' . esc_attr( $id ) . '" name="pse_subject" required><option value="">Elija un asunto de la lista…</option>';
+		foreach ( Vocabulary::subjects() as $slug => $label ) {
+			$out .= '<option value="' . esc_attr( $slug ) . '"' . selected( $slug, $row['subject'], false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		return $out . '</select><button class="btn btn-sm btn-outline-primary" type="submit">Guardar</button></form></details>';
 	}
 
 
@@ -2905,7 +3033,7 @@ final class Views {
 
 
 	private static function all_list(): array {
-		$filters = self::filters( array( 'status', 'subject', 'scope', 'zone', 'municipality', 'search' ) );
+		$filters = self::filters( self::ALL_FILTERS );
 		$query   = Requests::query( $filters + array( 'paged' => absint( Screen::arg( 'pse_p' ) ) ) );
 		$args    = array( Screen::ARG_TAB => 'all' );
 		foreach ( $filters as $name => $value ) {
@@ -2926,7 +3054,7 @@ final class Views {
 		$body .= '<button class="btn btn-outline-primary" type="submit">Filtrar</button></form>';
 
 		$body .= self::chips( 'all', $filters, (string) ( $filters['status'] ?? '' ) );
-		$body .= self::table( $query->posts, array( 'number', 'date', 'centre', 'municipality', 'zone', 'subject', 'scope', 'authorization', 'status' ) );
+		$body .= self::table( $query->posts, array( 'number', 'date', 'centre', 'municipality', 'zone', 'correct', 'scope', 'authorization', 'status' ), '', $args + array( 'pse_p' => max( 1, (int) $query->get( 'paged' ) ) ) );
 		$body .= '<div class="pse-list-foot">' . self::pagination( $query, $args );
 		$body .= '<a class="btn btn-primary pse-btn ms-auto" href="' . esc_url( Screen::url( $args + array( Screen::ARG_CSV => '1' ) ) ) . '">Exportar resultados como CSV</a></div>';
 		$body .= '<p class="pse-note">La exportación incluye todas las páginas del listado filtrado.</p>';
@@ -2971,7 +3099,7 @@ final class Views {
 		if ( ! current_user_can( Access::CAP_OVERSEE ) ) {
 			return;
 		}
-		$csv = self::csv( Requests::rows( self::filters( array( 'status', 'subject', 'scope', 'zone', 'municipality', 'search' ) ) ) );
+		$csv = self::csv( Requests::rows( self::filters( self::ALL_FILTERS ) ) );
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="solicitudes-' . wp_date( 'Y-m-d' ) . '.csv"' );
 
@@ -3626,6 +3754,9 @@ final class App {
 .pse-table td:first-child { white-space: nowrap; }
 .pse-status-form { display: flex; gap: 6px; align-items: center; }
 .pse-status-form .form-select { width: auto; }
+.pse-correct summary { color: var(--pse-brand); font-size: 12.5px; cursor: pointer; }
+.pse-correct .pse-status-form { flex-wrap: wrap; margin-top: 6px; }
+.pse-correct .form-select { max-width: 100%; }
 .pse-list-foot { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 18px; }
 .pse-pages { display: flex; gap: 8px; align-items: center; color: var(--pse-text-2); font-size: 14px; }
 

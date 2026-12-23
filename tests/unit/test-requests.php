@@ -310,6 +310,43 @@ class Test_Requests extends WP_UnitTestCase {
 	}
 
 	/**
+	 * El asunto lo corrige la coordinación, no el centro ni quien atiende, y
+	 * queda escrito quién, cuándo y qué ponía.
+	 */
+	public function test_only_the_coordination_corrects_the_subject_and_it_is_logged() {
+		$head  = $this->user( 'pse_school_head', '90000001' );
+		$psy   = $this->user( 'pse_psychologist', '', 'uno@example.org' );
+		$coord = $this->user( 'pse_coordinator' );
+		$id    = Requests::create( $head, 'distress', 'individual', 'authorized' );
+
+		foreach ( array( $head, $psy, $this->user( 'subscriber' ) ) as $user_id ) {
+			$this->assertFalse( Requests::set_subject( $id, 'bullying', $user_id ) );
+		}
+		wp_set_current_user( 0 );
+		$this->assertFalse( Requests::set_subject( $id, 'bullying' ) );
+		$this->assertFalse( Requests::set_subject( $id, 'inventado', $coord ) );
+		$this->assertFalse( Requests::set_subject( 0, 'bullying', $coord ) );
+		$this->assertFalse( Requests::set_subject( self::factory()->post->create(), 'bullying', $coord ), 'solo solicitudes' );
+		$this->assertSame( 'distress', Requests::row( get_post( $id ) )['subject'] );
+		$this->assertSame( array(), Requests::subject_log( $id ) );
+
+		$this->assertTrue( Requests::set_subject( $id, 'distress', $coord ) );
+		$this->assertSame( array(), Requests::subject_log( $id ), 'guardar el mismo asunto no es corregirlo' );
+
+		$before = Requests::row( get_post( $id ) );
+		$this->assertTrue( Requests::set_subject( $id, 'bullying', $coord ) );
+		$this->assertSame( array( 'subject' => 'bullying' ) + $before, array( 'subject' => 'bullying' ) + Requests::row( get_post( $id ) ), 'solo cambia el asunto' );
+		$this->assertSame( 'bullying', Requests::row( get_post( $id ) )['subject'] );
+		$this->assertTrue( Requests::set_subject( $id, 'other', $this->user( 'administrator' ) ) );
+
+		$log = Requests::subject_log( $id );
+		$this->assertCount( 2, $log );
+		$this->assertSame( array( 'distress', 'bullying', $coord ), array( $log[0]['from'], $log[0]['to'], $log[0]['user_id'] ) );
+		$this->assertEqualsWithDelta( time(), $log[0]['time'], 60 );
+		$this->assertSame( 'bullying', $log[1]['from'] );
+	}
+
+	/**
 	 * Quien sustituye a alguien de baja atiende en cuanto la coordinación pone
 	 * su correo en «Zonas», sin que nadie tenga que darle el perfil; y deja de
 	 * atender cuando lo quita.

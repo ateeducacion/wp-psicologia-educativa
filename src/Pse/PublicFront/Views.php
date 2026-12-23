@@ -22,6 +22,11 @@ use Pse\PostType\Requests;
 final class Views {
 
 	/**
+	 * Filters of the coordination's list.
+	 */
+	public const ALL_FILTERS = array( 'status', 'subject', 'scope', 'zone', 'municipality', 'search' );
+
+	/**
 	 * The screen of a tab.
 	 *
 	 * @param string $tab Tab; '' when the user has none.
@@ -181,9 +186,10 @@ final class Views {
 	 * @param \WP_Post[] $posts   Requests.
 	 * @param string[]   $columns Columns to show, in order.
 	 * @param string     $back    State filter to come back to after changing a state; only for the `change` column.
+	 * @param string[]   $here    Query args of the screen; only for the `correct` column.
 	 * @return string
 	 */
-	private static function table( array $posts, array $columns, string $back = '' ): string {
+	private static function table( array $posts, array $columns, string $back = '', array $here = array() ): string {
 		$heads = array(
 			'number'        => 'N.º',
 			'date'          => 'Fecha',
@@ -191,6 +197,7 @@ final class Views {
 			'municipality'  => 'Municipio',
 			'zone'          => 'Zona',
 			'subject'       => 'Asunto',
+			'correct'       => 'Asunto',
 			'scope'         => 'Tipo',
 			'authorization' => 'Autorización',
 			'status'        => 'Estado',
@@ -213,6 +220,7 @@ final class Views {
 				'municipality'  => esc_html( $row['municipality'] ),
 				'zone'          => esc_html( $row['zone'] ),
 				'subject'       => esc_html( Vocabulary::subject_label( $row['subject'] ) ),
+				'correct'       => in_array( 'correct', $columns, true ) ? self::subject_form( $post, $row, $here ) : '',
 				'scope'         => esc_html( Vocabulary::label_in( Vocabulary::scopes(), $row['scope'] ) ),
 				'authorization' => esc_html( Vocabulary::label_in( Vocabulary::authorizations(), $row['authorization'] ) ),
 				'status'        => self::badge( $row['status'] ),
@@ -248,6 +256,43 @@ final class Views {
 			$out .= '<option value="' . esc_attr( $state ) . '"' . selected( $state, $row['status'], false ) . '>' . esc_html( $label ) . '</option>';
 		}
 		return $out . '</select><button class="btn btn-sm btn-outline-primary" type="submit">Guardar</button></form>';
+	}
+
+	/**
+	 * The subject, who corrected it last and the form that corrects it.
+	 *
+	 * Va plegado y con su botón, sin guardarse al elegir: que un asunto cambie
+	 * por un clic sin querer es justo lo que se corrige aquí.
+	 *
+	 * @param \WP_Post             $post Request.
+	 * @param array<string, mixed> $row  Its fields.
+	 * @param array<string, mixed> $here Query args to come back to.
+	 * @return string
+	 */
+	private static function subject_form( \WP_Post $post, array $row, array $here ): string {
+		$out  = esc_html( Vocabulary::subject_label( $row['subject'] ) );
+		$log  = Requests::subject_log( $post->ID );
+		$last = end( $log );
+		if ( $last ) {
+			$user = get_userdata( $last['user_id'] );
+			$out .= '<small class="d-block text-secondary">' . esc_html( 'Corregido el ' . wp_date( 'd/m/Y', $last['time'] ) . ' por ' . ( $user ? $user->display_name : $last['user'] ) . '. Antes: ' . Vocabulary::subject_label( $last['from'] ) ) . '</small>';
+		}
+		if ( ! Access::can_set_subject( $post ) ) {
+			return $out;
+		}
+		$id   = 'pse-subject-' . $row['id'];
+		$out .= '<details class="pse-correct"><summary>Corregir<span class="visually-hidden">' . esc_html( ' el asunto de la solicitud ' . $row['number'] ) . '</span></summary>';
+		$out .= '<form class="pse-status-form" method="post" action="' . esc_url( home_url( '/' ) ) . '">' . Actions::fields( 'subject' );
+		$out .= '<input type="hidden" name="pse_id" value="' . esc_attr( (string) $row['id'] ) . '">';
+		foreach ( $here as $name => $value ) {
+			$out .= '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( (string) $value ) . '">';
+		}
+		$out .= '<label class="visually-hidden" for="' . esc_attr( $id ) . '">' . esc_html( 'Asunto de la solicitud ' . $row['number'] ) . '</label>';
+		$out .= '<select class="form-select form-select-sm" id="' . esc_attr( $id ) . '" name="pse_subject" required><option value="">Elija un asunto de la lista…</option>';
+		foreach ( Vocabulary::subjects() as $slug => $label ) {
+			$out .= '<option value="' . esc_attr( $slug ) . '"' . selected( $slug, $row['subject'], false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		return $out . '</select><button class="btn btn-sm btn-outline-primary" type="submit">Guardar</button></form></details>';
 	}
 
 	/**
@@ -361,7 +406,7 @@ final class Views {
 	 * @return array<string, string>
 	 */
 	private static function all_list(): array {
-		$filters = self::filters( array( 'status', 'subject', 'scope', 'zone', 'municipality', 'search' ) );
+		$filters = self::filters( self::ALL_FILTERS );
 		$query   = Requests::query( $filters + array( 'paged' => absint( Screen::arg( 'pse_p' ) ) ) );
 		$args    = array( Screen::ARG_TAB => 'all' );
 		foreach ( $filters as $name => $value ) {
@@ -382,7 +427,7 @@ final class Views {
 		$body .= '<button class="btn btn-outline-primary" type="submit">Filtrar</button></form>';
 
 		$body .= self::chips( 'all', $filters, (string) ( $filters['status'] ?? '' ) );
-		$body .= self::table( $query->posts, array( 'number', 'date', 'centre', 'municipality', 'zone', 'subject', 'scope', 'authorization', 'status' ) );
+		$body .= self::table( $query->posts, array( 'number', 'date', 'centre', 'municipality', 'zone', 'correct', 'scope', 'authorization', 'status' ), '', $args + array( 'pse_p' => max( 1, (int) $query->get( 'paged' ) ) ) );
 		$body .= '<div class="pse-list-foot">' . self::pagination( $query, $args );
 		$body .= '<a class="btn btn-primary pse-btn ms-auto" href="' . esc_url( Screen::url( $args + array( Screen::ARG_CSV => '1' ) ) ) . '">Exportar resultados como CSV</a></div>';
 		$body .= '<p class="pse-note">La exportación incluye todas las páginas del listado filtrado.</p>';
@@ -427,7 +472,7 @@ final class Views {
 		if ( ! current_user_can( Access::CAP_OVERSEE ) ) {
 			return;
 		}
-		$csv = self::csv( Requests::rows( self::filters( array( 'status', 'subject', 'scope', 'zone', 'municipality', 'search' ) ) ) );
+		$csv = self::csv( Requests::rows( self::filters( self::ALL_FILTERS ) ) );
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="solicitudes-' . wp_date( 'Y-m-d' ) . '.csv"' );
 		// El BOM es para que la hoja de cálculo lea las tildes.

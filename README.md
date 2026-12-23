@@ -41,7 +41,7 @@ son inventados.
 |---|---|---|
 | `direccion`, `direccion2` | Dirección de centro | Solicitar una intervención y ver las de su centro |
 | `psicologia`, `psicologia2` | Psicología educativa | Ver las solicitudes de sus zonas y cambiar su estado |
-| `coordinacion` | Coordinación | Ver todas, filtrarlas, exportarlas, ver las estadísticas y repartir las zonas |
+| `coordinacion` | Coordinación | Ver todas, filtrarlas, corregir su asunto, exportarlas, ver las estadísticas y repartir las zonas |
 | `admin` | Administración | Todo lo anterior, los ajustes y el escritorio |
 
 ## Desplegarlo

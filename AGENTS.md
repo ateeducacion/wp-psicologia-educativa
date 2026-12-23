@@ -57,7 +57,7 @@ src/Pse/
 ├── Notifications/Mailer.php  El aviso a quien atiende la zona, sin el asunto (ADR-0006)
 └── PublicFront/
     ├── Assets.php            La hoja y el guion, desde el bundle o desde `assets/`
-    ├── Actions.php           Los tres formularios: solicitar, cambiar el estado y guardar las zonas
+    ├── Actions.php           Los cuatro formularios: solicitar, cambiar el estado, corregir el asunto y guardar las zonas
     ├── Views.php             Las seis pantallas, el CSV y las barras
     └── Screen.php            La portada es el aplicativo: rutas, pestañas, cabecera y documento
 ```

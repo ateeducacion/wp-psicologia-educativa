@@ -8,6 +8,12 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
+## [0.5.0] — 2026-12-23
+
+### Añadido
+
+- **La coordinación corrige el asunto de una solicitud**: en el listado de todas las solicitudes, «Corregir» abre la lista de asuntos. La fila dice quién lo corrigió por última vez, cuándo y qué ponía antes. El centro y quien atiende siguen sin poder cambiarlo (ADR-0005, adenda)
+
 ## [0.4.0] — 2026-12-09
 
 ### Añadido

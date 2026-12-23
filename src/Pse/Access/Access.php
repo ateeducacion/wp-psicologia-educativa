@@ -291,6 +291,20 @@ final class Access {
 	}
 
 	/**
+	 * Whether a user may correct the subject of a request.
+	 *
+	 * Solo la coordinación y la administración: quien ve todas (ADR-0005, adenda).
+	 *
+	 * @param \WP_Post $post    Request.
+	 * @param int      $user_id User; 0 is the current one.
+	 * @return bool
+	 */
+	public static function can_set_subject( \WP_Post $post, int $user_id = 0 ): bool {
+		$user_id = $user_id ? $user_id : get_current_user_id();
+		return Requests::TYPE === $post->post_type && $user_id && user_can( $user_id, self::CAP_OVERSEE );
+	}
+
+	/**
 	 * Whether the request is in one of the zones the user attends.
 	 *
 	 * @param \WP_Post $post    Request.

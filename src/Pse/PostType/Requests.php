@@ -34,6 +34,11 @@ final class Requests {
 	public const SCOPE         = 'pse_scope';
 	public const AUTHORIZATION = 'pse_authorization';
 
+	/**
+	 * Corrections of the subject, one meta row each. Not a field of the request.
+	 */
+	public const SUBJECT_LOG = 'pse_subject_log';
+
 	public const OPTION_SEQUENCE = 'pse_sequence';
 
 	public const PER_PAGE = 25;
@@ -196,6 +201,49 @@ final class Requests {
 		}
 		update_post_meta( $id, self::STATUS, $status );
 		return true;
+	}
+
+	/**
+	 * Correct the subject of a request, if the user may, and log it.
+	 *
+	 * @param int    $id      Request ID.
+	 * @param string $subject Subject slug.
+	 * @param int    $user_id User; 0 is the current one.
+	 * @return bool
+	 */
+	public static function set_subject( int $id, string $subject, int $user_id = 0 ): bool {
+		$post = get_post( $id );
+		if ( ! $post instanceof \WP_Post || ! isset( Vocabulary::subjects()[ $subject ] ) || ! Access::can_set_subject( $post, $user_id ) ) {
+			return false;
+		}
+		$before = (string) get_post_meta( $id, self::SUBJECT, true );
+		if ( $before === $subject ) {
+			return true;
+		}
+		$user = get_userdata( $user_id ? $user_id : get_current_user_id() );
+		add_post_meta(
+			$id,
+			self::SUBJECT_LOG,
+			array(
+				'user_id' => (int) $user->ID,
+				'user'    => (string) $user->user_login,
+				'time'    => time(),
+				'from'    => $before,
+				'to'      => $subject,
+			)
+		);
+		update_post_meta( $id, self::SUBJECT, $subject );
+		return true;
+	}
+
+	/**
+	 * The corrections of the subject of a request, oldest first.
+	 *
+	 * @param int $id Request ID.
+	 * @return array<int, array{user_id:int, user:string, time:int, from:string, to:string}>
+	 */
+	public static function subject_log( int $id ): array {
+		return array_values( array_filter( (array) get_post_meta( $id, self::SUBJECT_LOG, false ), 'is_array' ) );
 	}
 
 	/**
