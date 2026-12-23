@@ -62,6 +62,7 @@
 				<element value="pse_attend_requests"/>
 				<element value="pse_oversee_requests"/>
 				<element value="pse_manage_zones"/>
+				<element value="pse_correct_subject"/>
 				<element value="switch_users"/>
 			</property>
 		</properties>

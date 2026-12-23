@@ -310,16 +310,19 @@ class Test_Requests extends WP_UnitTestCase {
 	}
 
 	/**
-	 * El asunto lo corrige la coordinación, no el centro ni quien atiende, y
-	 * queda escrito quién, cuándo y qué ponía.
+	 * El asunto lo corrige quien ve todas y además tiene el perfil para
+	 * corregirlo —ni el centro, ni quien atiende, ni la coordinación a secas—,
+	 * y queda escrito quién, cuándo y qué ponía.
 	 */
-	public function test_only_the_coordination_corrects_the_subject_and_it_is_logged() {
+	public function test_only_the_subject_editors_correct_the_subject_and_it_is_logged() {
 		$head  = $this->user( 'pse_school_head', '90000001' );
 		$psy   = $this->user( 'pse_psychologist', '', 'uno@example.org' );
 		$coord = $this->user( 'pse_coordinator' );
 		$id    = Requests::create( $head, 'distress', 'individual', 'authorized' );
+		$this->assertFalse( Requests::set_subject( $id, 'bullying', $coord ), 'coordinar no basta' );
+		get_userdata( $coord )->add_role( 'pse_subject_editor' );
 
-		foreach ( array( $head, $psy, $this->user( 'subscriber' ) ) as $user_id ) {
+		foreach ( array( $head, $psy, $this->user( 'subscriber' ), $this->user( 'pse_subject_editor' ) ) as $user_id ) {
 			$this->assertFalse( Requests::set_subject( $id, 'bullying', $user_id ) );
 		}
 		wp_set_current_user( 0 );

@@ -48,7 +48,8 @@ estado están. El aplicativo quita el reenvío y deja el registro.
    cambia su estado: pendiente, en atención, atendida o baja.
 6. **Seguir.** La coordinación ve todas, las filtra por estado, asunto, tipo, zona
    y municipio, y las exporta en CSV. Si el centro se equivocó de asunto, lo
-   corrige ella, y queda anotado quién, cuándo y qué ponía (ADR-0005).
+   corrige quien, además de coordinar, tiene el perfil para hacerlo, y queda
+   anotado quién, cuándo y qué ponía (ADR-0005).
 7. **Contar.** Una pantalla de estadísticas: por mes, asunto, tipo, zona,
    municipio e isla.
 8. **Zonas.** La coordinación mantiene qué centros tiene cada zona y quién la

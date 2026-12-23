@@ -122,7 +122,9 @@ $pse_head = pse_seed_user( 'direccion', 'pse_school_head', 'Dirección de ejempl
 pse_seed_user( 'direccion2', 'pse_school_head', 'Dirección de ejemplo 2', '90000006' );
 pse_seed_user( 'psicologia', 'pse_psychologist', 'Psicología de ejemplo' );
 pse_seed_user( 'psicologia2', 'pse_psychologist', 'Psicología de ejemplo 2' );
-pse_seed_user( 'coordinacion', 'pse_coordinator', 'Coordinación de ejemplo' );
+$pse_coord = pse_seed_user( 'coordinacion', 'pse_coordinator', 'Coordinación de ejemplo' );
+get_userdata( $pse_coord )->add_role( 'pse_subject_editor' );
+pse_seed_user( 'coordinacion2', 'pse_coordinator', 'Coordinación de ejemplo 2' );
 
 // Solicitudes repartidas por las diez últimas semanas, siempre las mismas: sin
 // azar, para que dos provisiones den la misma pantalla.

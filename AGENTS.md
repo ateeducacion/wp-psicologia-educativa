@@ -93,7 +93,7 @@ Ni una capa más. Si crees que hace falta otra, escribe la ADR primero.
 
 Sitio local: <http://localhost:8958> (`admin` / `password`). Tests en el 8959.
 Los puertos son otros que los de los aplicativos hermanos para poder tenerlos arrancados a la vez.
-Cuentas de prueba (`password`): `direccion`, `direccion2`, `psicologia`, `psicologia2` y `coordinacion`.
+Cuentas de prueba (`password`): `direccion`, `direccion2`, `psicologia`, `psicologia2`, `coordinacion` y `coordinacion2`.
 
 ---
 

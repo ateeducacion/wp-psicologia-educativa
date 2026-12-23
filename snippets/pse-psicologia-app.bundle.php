@@ -1651,6 +1651,7 @@ final class Access {
 	public const CAP_ATTEND  = 'pse_attend_requests';
 	public const CAP_OVERSEE = 'pse_oversee_requests';
 	public const CAP_ZONES   = 'pse_manage_zones';
+	public const CAP_SUBJECT = 'pse_correct_subject';
 	public const CAP_APP     = 'pse_manage_app';
 
 
@@ -1673,10 +1674,11 @@ final class Access {
 
 	public static function role_caps(): array {
 		$map = array(
-			'pse_school_head'  => array( self::CAP_REQUEST ),
-			'pse_psychologist' => array( self::CAP_ATTEND ),
-			'pse_coordinator'  => array( self::CAP_OVERSEE, self::CAP_ZONES ),
-			'administrator'    => array( self::CAP_REQUEST, self::CAP_ATTEND, self::CAP_OVERSEE, self::CAP_ZONES, self::CAP_APP ),
+			'pse_school_head'    => array( self::CAP_REQUEST ),
+			'pse_psychologist'   => array( self::CAP_ATTEND ),
+			'pse_coordinator'    => array( self::CAP_OVERSEE, self::CAP_ZONES ),
+			'pse_subject_editor' => array( self::CAP_SUBJECT ),
+			'administrator'      => array( self::CAP_REQUEST, self::CAP_ATTEND, self::CAP_OVERSEE, self::CAP_ZONES, self::CAP_SUBJECT, self::CAP_APP ),
 		);
 
 
@@ -1693,7 +1695,7 @@ final class Access {
 
 
 	public static function grant_caps_to_roles(): void {
-		$known = array( self::CAP_REQUEST, self::CAP_ATTEND, self::CAP_OVERSEE, self::CAP_ZONES, self::CAP_APP );
+		$known = array( self::CAP_REQUEST, self::CAP_ATTEND, self::CAP_OVERSEE, self::CAP_ZONES, self::CAP_SUBJECT, self::CAP_APP );
 		foreach ( self::role_caps() as $slug => $caps ) {
 			$role = get_role( (string) $slug );
 			if ( ! $role ) {
@@ -1927,9 +1929,10 @@ final class Access {
 
 
 
+
 	public static function can_set_subject( \WP_Post $post, int $user_id = 0 ): bool {
 		$user_id = $user_id ? $user_id : get_current_user_id();
-		return Requests::TYPE === $post->post_type && $user_id && user_can( $user_id, self::CAP_OVERSEE );
+		return Requests::TYPE === $post->post_type && $user_id && user_can( $user_id, self::CAP_OVERSEE ) && user_can( $user_id, self::CAP_SUBJECT );
 	}
 
 

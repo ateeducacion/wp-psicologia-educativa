@@ -405,10 +405,10 @@ class Test_Screens extends WP_UnitTestCase {
 	}
 
 	/**
-	 * La coordinación corrige el asunto desde el listado y vuelve a donde
-	 * estaba; quien no coordina no puede, aunque envíe el formulario.
+	 * Quien coordina y tiene el perfil corrige el asunto desde el listado y
+	 * vuelve a donde estaba; sin él no puede, aunque envíe el formulario.
 	 */
-	public function test_the_coordination_corrects_a_subject_from_the_list() {
+	public function test_a_subject_editor_corrects_a_subject_from_the_list() {
 		$id     = Requests::create( $this->as_role( 'pse_school_head', '90000001' ), 'distress', 'individual', 'authorized' );
 		$fields = array(
 			'pse_id'       => (string) $id,
@@ -425,6 +425,12 @@ class Test_Screens extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'name="pse_subject"', Views::screen( 'zone' )['body'] );
 
 		$coord = $this->as_role( 'pse_coordinator' );
+		$this->assertStringNotContainsString( 'name="pse_subject"', Views::screen( 'all' )['body'] );
+		$this->assertStringContainsString( 'pse_notice=denied', $this->post( 'subject', $fields ) );
+		$this->assertSame( 'distress', get_post_meta( $id, Requests::SUBJECT, true ) );
+
+		wp_get_current_user()->add_role( 'pse_subject_editor' );
+		$_POST = array();
 		$_GET  = array( 'pse_f_zone' => 'Zona 1' );
 		$body  = Views::screen( 'all' )['body'];
 		$this->assertStringContainsString( 'name="pse_subject"', $body );
