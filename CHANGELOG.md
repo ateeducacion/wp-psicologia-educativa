@@ -10,6 +10,8 @@ en el sitio de destino se hace después.
 
 ## [Unreleased]
 
+## [0.4.1] — 2026-12-24
+
 ### Cambiado
 
 - El kit se encarga de Plugin Check y de validar el informe. `make check-kit` verifica las referencias y los archivos generados. `make check-wp-env` aprovecha la provisión de PHPUnit. En Psicología también corre la suite con `WP_MULTISITE=1`. Así se prueba el alta de una persona que aún no pertenece al sitio. La cobertura se sigue midiendo en sitio único.

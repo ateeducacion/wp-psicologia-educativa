@@ -6,7 +6,7 @@
  * Priority: 15
  *
  * @package Pse
- * @version 0.4.0
+ * @version 0.4.1
  */
 
 // phpcs:disable
