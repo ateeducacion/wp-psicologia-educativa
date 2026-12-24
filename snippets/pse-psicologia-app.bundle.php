@@ -1,12 +1,12 @@
 <?php
 /**
  * Snippet Name: PSE — Solicitudes de intervención (CPT)
- * Description: Solicitudes de intervención de psicología educativa: los centros solicitan, cada zona atiende las suyas y la coordinación las sigue. Código generado desde src/Pse — no editar a mano; ejecutar php build/pack-snippet.php.
+ * Description: Solicitudes de intervención de psicología educativa: los centros solicitan, cada zona atiende las suyas y la coordinación las sigue. Código generado desde src/Pse — no editar a mano; ejecutar make bundle.
  * Scope: global
  * Priority: 15
  *
  * @package Pse
- * @version 0.4.0
+ * @version 0.4.1
  */
 
 // phpcs:disable
@@ -25,7 +25,6 @@ namespace Pse\Domain;
 
 
 defined( 'ABSPATH' ) || exit;
-
 
 
 
@@ -2244,7 +2243,7 @@ final class Requests {
 				),
 				'ignore_sticky_posts'    => true,
 				'update_post_term_cache' => false,
-				'meta_query'             => $meta, 
+				'meta_query'             => $meta,
 			)
 		);
 	}
