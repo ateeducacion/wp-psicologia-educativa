@@ -362,6 +362,8 @@ final class Screen {
 	public static function notice(): string {
 		$texts = array(
 			'saved'         => array( 'success', 'Guardado.' ),
+			'restored'      => array( 'success', 'Versión restaurada.' ),
+			'shrunk'        => array( 'warning', 'No se ha guardado: alguna lista se queda vacía o pierde más de la mitad de sus líneas. Revíselo abajo y, si es lo que quiere, confírmelo y guarde.' ),
 			'denied'        => array( 'danger', 'No tiene permiso para hacer eso.' ),
 			'subject'       => array( 'warning', 'Elija un asunto de la lista.' ),
 			'scope'         => array( 'warning', 'Indique si la intervención es individual o grupal.' ),
