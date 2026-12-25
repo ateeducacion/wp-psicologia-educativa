@@ -221,7 +221,7 @@ contraseña **`password`**. Tienes que ver el aplicativo en castellano, con las
 pestañas **Solicitudes de mi zona**, **Solicitudes**, **Estadísticas** y **Zonas**.
 
 Hay más cuentas para probar qué ve cada perfil, todas con la contraseña
-`password`: `direccion`, `direccion2`, `psicologia`, `psicologia2` y `coordinacion`.
+`password`: `direccion`, `direccion2`, `psicologia`, `psicologia2`, `coordinacion` y `coordinacion2`.
 Están explicadas en el [README](../README.md#usuarios-de-prueba).
 
 Este WordPress **es tuyo y es de mentira**. Puedes romperlo, borrarlo y

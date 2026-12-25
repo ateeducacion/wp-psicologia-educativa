@@ -12,7 +12,7 @@ use Pse\Centre\Zones;
 use Pse\PostType\Requests;
 
 /**
- * Tres perfiles y una capacidad por cada cosa que se hace (ADR-0005). El centro
+ * Un perfil por cada quién y una capacidad por cada cosa que se hace (ADR-0005). El centro
  * de quien solicita sale de su cuenta, nunca del formulario, y sin centro no se
  * solicita ni se ve nada. Esconder algo en un listado no es protegerlo: todo lo
  * que se pinta o se cambia pasa antes por esta clase.
@@ -23,6 +23,7 @@ final class Access {
 	public const CAP_ATTEND  = 'pse_attend_requests';
 	public const CAP_OVERSEE = 'pse_oversee_requests';
 	public const CAP_ZONES   = 'pse_manage_zones';
+	public const CAP_SUBJECT = 'pse_correct_subject';
 	public const CAP_APP     = 'pse_manage_app';
 
 	/**
@@ -45,10 +46,11 @@ final class Access {
 	 */
 	public static function role_caps(): array {
 		$map = array(
-			'pse_school_head'  => array( self::CAP_REQUEST ),
-			'pse_psychologist' => array( self::CAP_ATTEND ),
-			'pse_coordinator'  => array( self::CAP_OVERSEE, self::CAP_ZONES ),
-			'administrator'    => array( self::CAP_REQUEST, self::CAP_ATTEND, self::CAP_OVERSEE, self::CAP_ZONES, self::CAP_APP ),
+			'pse_school_head'    => array( self::CAP_REQUEST ),
+			'pse_psychologist'   => array( self::CAP_ATTEND ),
+			'pse_coordinator'    => array( self::CAP_OVERSEE, self::CAP_ZONES ),
+			'pse_subject_editor' => array( self::CAP_SUBJECT ),
+			'administrator'      => array( self::CAP_REQUEST, self::CAP_ATTEND, self::CAP_OVERSEE, self::CAP_ZONES, self::CAP_SUBJECT, self::CAP_APP ),
 		);
 
 		/**
@@ -65,7 +67,7 @@ final class Access {
 	 * @return void
 	 */
 	public static function grant_caps_to_roles(): void {
-		$known = array( self::CAP_REQUEST, self::CAP_ATTEND, self::CAP_OVERSEE, self::CAP_ZONES, self::CAP_APP );
+		$known = array( self::CAP_REQUEST, self::CAP_ATTEND, self::CAP_OVERSEE, self::CAP_ZONES, self::CAP_SUBJECT, self::CAP_APP );
 		foreach ( self::role_caps() as $slug => $caps ) {
 			$role = get_role( (string) $slug );
 			if ( ! $role ) {
@@ -288,6 +290,21 @@ final class Access {
 			return false;
 		}
 		return user_can( $user_id, 'manage_options' ) || self::attends( $post, $user_id );
+	}
+
+	/**
+	 * Whether a user may correct the subject of a request.
+	 *
+	 * Solo quien ve todas y además tiene permiso para corregirlo: coordinar no
+	 * basta (ADR-0005, adenda).
+	 *
+	 * @param \WP_Post $post    Request.
+	 * @param int      $user_id User; 0 is the current one.
+	 * @return bool
+	 */
+	public static function can_set_subject( \WP_Post $post, int $user_id = 0 ): bool {
+		$user_id = $user_id ? $user_id : get_current_user_id();
+		return Requests::TYPE === $post->post_type && $user_id && user_can( $user_id, self::CAP_OVERSEE ) && user_can( $user_id, self::CAP_SUBJECT );
 	}
 
 	/**

@@ -57,7 +57,7 @@ src/Pse/
 ├── Notifications/Mailer.php  El aviso a quien atiende la zona, sin el asunto (ADR-0006)
 └── PublicFront/
     ├── Assets.php            La hoja y el guion, desde el bundle o desde `assets/`
-    ├── Actions.php           Los tres formularios: solicitar, cambiar el estado y guardar las zonas
+    ├── Actions.php           Los cuatro formularios: solicitar, cambiar el estado, corregir el asunto y guardar las zonas
     ├── Views.php             Las seis pantallas, el CSV y las barras
     └── Screen.php            La portada es el aplicativo: rutas, pestañas, cabecera y documento
 ```
@@ -95,7 +95,7 @@ Ni una capa más. Si crees que hace falta otra, escribe la ADR primero.
 
 Sitio local: <http://localhost:8958> (`admin` / `password`). Tests en el 8959.
 Los puertos son otros que los de los aplicativos hermanos para poder tenerlos arrancados a la vez.
-Cuentas de prueba (`password`): `direccion`, `direccion2`, `psicologia`, `psicologia2` y `coordinacion`.
+Cuentas de prueba (`password`): `direccion`, `direccion2`, `psicologia`, `psicologia2`, `coordinacion` y `coordinacion2`.
 
 ---
 

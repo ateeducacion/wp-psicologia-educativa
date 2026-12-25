@@ -10,6 +10,12 @@ en el sitio de destino se hace después.
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-25
+
+### Añadido
+
+- **El asunto de una solicitud se puede corregir**, con un perfil nuevo, «Corrección de asuntos», que se da además del de coordinación: en el listado de todas las solicitudes, «Corregir» abre la lista de asuntos. La fila dice quién lo corrigió por última vez, cuándo y qué ponía antes. El centro, quien atiende y la coordinación sin ese perfil no pueden cambiarlo (ADR-0005, adenda)
+
 ## [0.4.2] — 2026-12-25
 
 ### Añadido

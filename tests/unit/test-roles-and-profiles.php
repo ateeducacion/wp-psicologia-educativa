@@ -14,10 +14,10 @@
 class Test_Roles_And_Profiles extends WP_UnitTestCase {
 
 	/**
-	 * Los tres roles del contrato, en este orden.
+	 * Los roles del contrato, en este orden.
 	 */
-	public function test_role_slugs_are_the_three_of_the_contract() {
-		$this->assertSame( array( 'pse_school_head', 'pse_psychologist', 'pse_coordinator' ), pse_role_slugs() );
+	public function test_role_slugs_are_those_of_the_contract() {
+		$this->assertSame( array( 'pse_school_head', 'pse_psychologist', 'pse_coordinator', 'pse_subject_editor' ), pse_role_slugs() );
 	}
 
 	/**

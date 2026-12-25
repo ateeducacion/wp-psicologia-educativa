@@ -94,3 +94,30 @@ el aplicativo con la lista «Personas autorizadas a solicitar» de «Zonas»,
 que da el permiso de solicitar y el centro por el que se solicita
 ([ADR-0012](ADR-0012-quien-mas-solicita-lo-dice-una-lista-de-zonas.md)). El
 centro sigue saliendo de la cuenta o de esa lista, nunca del formulario.
+
+## Adenda — 2026-12-23
+
+Los centros se equivocan a veces de asunto y no pueden cambiarlo. Hasta ahora
+lo corregía la administración, y la solicitud no decía que se había corregido.
+
+Desde ahora lo corrige, eligiendo de la misma lista cerrada (ADR-0003), quien
+ve todas (`pse_oversee_requests`) **y además tiene la capacidad nueva
+`pse_correct_subject`** (`Access::can_set_subject()`). La llevan la
+administración y un perfil nuevo, `pse_subject_editor`, «Corrección de asuntos»,
+que se da a la cuenta además del de coordinación.
+Cada corrección añade una fila en `pse_subject_log`: quién, cuándo, qué ponía y
+qué pone. Guardar el mismo asunto no anota nada.
+
+- Se descartó que lo corrija el centro: una solicitud ya avisada y quizá en
+  atención cambiaría sin que lo supiera quien coordina.
+- Se descartó que lo corrija quien atiende: el asunto cuenta en la estadística,
+  que es de la coordinación, y de quien atiende sigue siendo solo el estado.
+- Se descartó que baste `pse_oversee_requests`: el perfil de coordinación lo
+  tiene también quien solo consulta o mantiene las listas, y corregir un dato
+  de la solicitud es otra cosa.
+- Se descartó pedir a la vez coordinación y psicología: ataría el permiso a dos
+  perfiles que se dan por otros motivos.
+- Contra: hay un perfil más que dar en Usuarios, y al desplegar no corrige nadie
+  salvo la administración hasta que se dé.
+- Contra: no se avisa a nadie de la corrección. El aviso de la solicitud tampoco
+  dice el asunto (ADR-0006), y quien atiende lo ve corregido en su listado.
