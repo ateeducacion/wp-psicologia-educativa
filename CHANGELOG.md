@@ -8,11 +8,27 @@ lee de la cabecera superior y la escribe en el `@version` del bundle.
 `make release` crea el tag y la release en GitHub; el despliegue de los snippets
 en el sitio de destino se hace después.
 
-## [0.5.0] — 2026-12-23
+## [Unreleased]
+
+## [0.5.0] — 2026-12-25
 
 ### Añadido
 
 - **El asunto de una solicitud se puede corregir**, con un perfil nuevo, «Corrección de asuntos», que se da además del de coordinación: en el listado de todas las solicitudes, «Corregir» abre la lista de asuntos. La fila dice quién lo corrigió por última vez, cuándo y qué ponía antes. El centro, quien atiende y la coordinación sin ese perfil no pueden cambiarlo (ADR-0005, adenda)
+
+## [0.4.1] — 2026-12-24
+
+### Cambiado
+
+- El kit se encarga de Plugin Check y de validar el informe. `make check-kit` verifica las referencias y los archivos generados. `make check-wp-env` aprovecha la provisión de PHPUnit. En Psicología también corre la suite con `WP_MULTISITE=1`. Así se prueba el alta de una persona que aún no pertenece al sitio. La cobertura se sigue midiendo en sitio único.
+- **El desarrollo pasa al kit `wp-snippet-app-kit`**. El empaquetador, la sincronización con Code Snippets, el `Makefile` común, los presets de PHPCS, PHPMD y PHPUnit y el workflow de CI son los compartidos (ADR-0013). El bundle cambia solo donde ya estaba previsto: una línea en blanco antes de la guarda de doble carga, un espacio al final de una línea y la descripción de la cabecera. El nombre, el ámbito, la prioridad, la etiqueta y el estado en Code Snippets no cambian.
+- PHP mínimo 8.3 en `composer.json`, `.phpcs.xml.dist` y la documentación.
+- `summary` exige también el informe SARIF de PHPMD. Se conserva el análisis semanal y la comparación con `main` en Code Scanning.
+
+### Eliminado
+
+- `build/pack-snippet.php`, `scripts/sync-snippets.php`, `scripts/snippet-check.php`, `scripts/lib/snippet-sync.php` y su test: los hace la CLI del kit (`make bundle`, `make sync-snippets`, `make check-snippets`).
+- El workflow de actualización de skills (las del kit vienen con el kit).
 
 ## [0.4.0] — 2026-12-09
 

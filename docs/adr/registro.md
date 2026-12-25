@@ -38,3 +38,4 @@ encargo y la maqueta— es de quien despliega y vive en `.local/`.
 | [ADR-0010](ADR-0010-el-listado-de-zonas-da-el-perfil-y-la-cuenta-del-centro-no-solicita.md) | El listado de zonas da el perfil, y la cuenta del centro no solicita | Propuesta |
 | [ADR-0011](ADR-0011-el-aviso-va-a-quien-atiende-el-centro.md) | El aviso va a quien atiende el centro, y las listas admiten comentarios | Propuesta |
 | [ADR-0012](ADR-0012-quien-mas-solicita-lo-dice-una-lista-de-zonas.md) | Quién más puede solicitar lo dice una lista de «Zonas» | Propuesta |
+| [ADR-0013](ADR-0013-el-kit-solo-se-instala-en-desarrollo.md) | El kit solo se instala en desarrollo | Propuesta |
