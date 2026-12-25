@@ -1,0 +1,58 @@
+{
+	"$schema": "vendor/ateeducacion/wp-snippet-app-kit/schema/snippet-app.schema.json",
+	"name": "Solicitudes de intervención de psicología educativa",
+	"slug": "psicologia-educativa",
+	"prefix": "pse",
+	"namespace": "Pse",
+	"php": "8.3",
+	"source": "src/Pse",
+	"changelog": "CHANGELOG.md",
+	"snippets": {
+		"dir": "snippets",
+		"tag": "pse"
+	},
+	"bundles": [
+		{
+			"type": "src",
+			"output": "snippets/pse-psicologia-app.bundle.php",
+			"header": {
+				"name": "PSE — Solicitudes de intervención (CPT)",
+				"description": "Solicitudes de intervención de psicología educativa: los centros solicitan, cada zona atiende las suyas y la coordinación las sigue. Código generado desde src/Pse — no editar a mano; ejecutar make bundle.",
+				"scope": "global",
+				"priority": 15
+			},
+			"boot": "Pse\\App::boot",
+			"ignore": [
+				"bootstrap.php",
+				"load-order.php"
+			],
+			"assets": {
+				"dirs": [
+					"css",
+					"js"
+				],
+				"setter": "Pse\\PublicFront\\Assets::set_inline"
+			}
+		}
+	],
+	"wp_env": {
+		"mount": "wp-content/pse-dev",
+		"port": 8958,
+		"tests_port": 8959
+	},
+	"provision": [
+		"scripts/provision-roles.php",
+		"scripts/seed-demo.php"
+	],
+	"check": {
+		"classes": [
+			"Pse\\App"
+		],
+		"functions": [
+			"pse_register_roles"
+		],
+		"post_types": [
+			"pse_request"
+		]
+	}
+}

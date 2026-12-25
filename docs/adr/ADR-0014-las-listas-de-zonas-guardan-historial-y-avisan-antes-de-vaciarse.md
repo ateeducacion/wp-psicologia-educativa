@@ -1,5 +1,5 @@
 ---
-id: ADR-0013
+id: ADR-0014
 title: "Las listas de «Zonas» guardan historial y avisan antes de vaciarse"
 status: Propuesta
 date: 2026-12-18
@@ -15,7 +15,7 @@ ai_assistance:
   model: "claude-opus-5-5"
 ---
 
-# ADR-0013: Las listas de «Zonas» guardan historial y avisan antes de vaciarse
+# ADR-0014: Las listas de «Zonas» guardan historial y avisan antes de vaciarse
 
 ## Estado
 

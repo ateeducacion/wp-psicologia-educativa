@@ -67,9 +67,24 @@ zonas, en la pestaña «Zonas» del aplicativo.
 ## Desarrollo
 
 ```bash
-make check     # lint, phpmd, check-public, check-provision, check-skills, test-js y tests
+make check     # lint, phpmd, check-public, check-provision, skills, test-js y tests
 make help      # el resto de órdenes
 ```
+
+`make check-kit` comprueba el lock de Composer, el workflow, el ZIP de
+Playground, las skills y los bundles. Durante el borrador se fija el mismo
+commit en los tres sitios. Cuando se publique la versión del kit, vuelve a
+`^1.0`, ejecuta `composer update ateeducacion/wp-snippet-app-kit`, fija la
+etiqueta del workflow y el ZIP de la versión del lock y repite
+`make skills-sync`, `make bundle` y `make check-kit`.
+
+Después de `make up`, ejecuta `make check-wp-env` para repetir los controles
+de CI sobre el sitio de demostración. Plugin Check exige cero errores y
+avisos.
+
+En Psicología también corre la suite con `WP_MULTISITE=1`. Así se prueba el
+alta de una persona que aún no pertenece al sitio. La cobertura se sigue
+midiendo en sitio único.
 
 - [AGENTS.md](AGENTS.md): cómo está hecho y las reglas para tocarlo.
 - [Para empezar](docs/desarrollo-para-empezar.md), si es tu primera vez.
