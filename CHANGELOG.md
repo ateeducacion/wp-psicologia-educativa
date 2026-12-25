@@ -16,6 +16,16 @@ en el sitio de destino se hace después.
 
 - **El asunto de una solicitud se puede corregir**, con un perfil nuevo, «Corrección de asuntos», que se da además del de coordinación: en el listado de todas las solicitudes, «Corregir» abre la lista de asuntos. La fila dice quién lo corrigió por última vez, cuándo y qué ponía antes. El centro, quien atiende y la coordinación sin ese perfil no pueden cambiarlo (ADR-0005, adenda)
 
+## [0.4.2] — 2026-12-25
+
+### Añadido
+
+- **Historial de las listas de «Zonas»**: cada guardado que cambia algo guarda antes la versión que sustituye, con quién la sustituyó y cuándo; se conservan las veinte últimas. La pantalla dice quién hizo la última modificación y, en «Versiones anteriores», cuántas líneas tenía cada lista y un botón «Restaurar esta versión», que también queda en el historial (ADR-0014)
+
+### Corregido
+
+- **Una lista de «Zonas» ya no se vacía sin querer**: si al guardar una lista que tenía líneas llega vacía o con menos de la mitad, no se guarda; la pantalla avisa, devuelve lo que se pegó y pide marcar «Sí, quiero sustituir la lista» (ADR-0014)
+
 ## [0.4.1] — 2026-12-24
 
 ### Cambiado

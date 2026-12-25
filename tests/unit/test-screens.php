@@ -595,7 +595,9 @@ class Test_Screens extends WP_UnitTestCase {
 		$this->assertTrue( user_can( $person, Access::CAP_REQUEST ), 'sin permiso no se toca' );
 
 		$this->as_role( 'pse_coordinator' );
-		$this->post( 'zones', array( 'pse_requesters' => '# sin nadie' ) + $fields );
+		$this->assertStringContainsString( 'pse_notice=shrunk', $this->post( 'zones', array( 'pse_requesters' => '# sin nadie' ) + $fields ), 'quitar más de la mitad pide confirmación' );
+		$this->assertTrue( user_can( $person, Access::CAP_REQUEST ) );
+		$this->post( 'zones', array( 'pse_requesters' => '# sin nadie' ) + $fields + array( Actions::CONFIRM => '1' ) );
 		$this->assertFalse( user_can( $person, Access::CAP_REQUEST ), 'al borrar la línea deja de solicitar' );
 	}
 
@@ -611,5 +613,95 @@ class Test_Screens extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'Queda registrada y a la vista de la coordinación.', $body );
 		$this->assertStringNotContainsString( 'Se ha avisado', $body );
+	}
+
+	/**
+	 * Cada guardado que cambia algo deja la versión anterior con quién y cuándo.
+	 */
+	public function test_saving_the_zones_keeps_the_replaced_version() {
+		delete_option( Zones::OPTION_HISTORY );
+		$id = $this->as_role( 'pse_coordinator' );
+		$this->assertTrue( Zones::store( array( 'pse_centre_staff' => '90000001; uno@example.org' ) ) );
+		$this->assertFalse( Zones::store( array( 'pse_centre_staff' => '90000001; uno@example.org' ) ), 'sin cambios no se guarda otra versión' );
+
+		$history = Zones::history();
+		$this->assertCount( 1, $history );
+		$this->assertSame( $id, $history[0]['user_id'] );
+		$this->assertSame( get_userdata( $id )->user_login, $history[0]['user'] );
+		$this->assertEqualsWithDelta( time(), $history[0]['time'], 5 );
+		$this->assertSame( '', $history[0]['texts']['pse_centre_staff'] );
+		$this->assertSame( '90000001; Zona 1', $history[0]['texts']['pse_centres'] );
+		$this->assertFalse( wp_load_alloptions()[ Zones::OPTION_HISTORY ] ?? false, 'no se autocarga' );
+
+		$body = Views::screen( 'zones' )['body'];
+		$this->assertStringContainsString( 'Última modificación: ' . get_userdata( $id )->display_name, $body );
+		$this->assertStringContainsString( 'Restaurar esta versión', $body );
+	}
+
+	/**
+	 * El historial guarda las veinte últimas versiones.
+	 */
+	public function test_the_zone_history_keeps_twenty_versions() {
+		delete_option( Zones::OPTION_HISTORY );
+		$this->as_role( 'pse_coordinator' );
+		for ( $i = 1; $i <= 25; $i++ ) {
+			Zones::store( array( 'pse_requesters' => 'persona' . $i . '; 90000001' ) );
+		}
+		$history = Zones::history();
+		$this->assertCount( Zones::HISTORY_SIZE, $history );
+		$this->assertSame( 'persona24; 90000001', $history[0]['texts']['pse_requesters'] );
+		$this->assertSame( 'persona5; 90000001', $history[19]['texts']['pse_requesters'] );
+	}
+
+	/**
+	 * Restaurar vuelve a guardar la versión, que entra también en el historial.
+	 */
+	public function test_the_coordination_restores_a_version() {
+		delete_option( Zones::OPTION_HISTORY );
+		$this->as_role( 'pse_coordinator' );
+		Zones::store( array( 'pse_centre_staff' => "90000001; uno@example.org\n90000002; dos@example.org" ) );
+		Zones::store( array( 'pse_centre_staff' => '90000001; otro@example.org' ) );
+		$this->assertSame( array( 'otro@example.org' ), Zones::recipients( '90000001', 'Zona 1' ) );
+
+		$version = Zones::history()[0]['time'];
+		$this->assertStringContainsString( 'pse_notice=restored', $this->post( 'restore', array( 'pse_version' => (string) $version ) ) );
+		$this->assertSame( array( 'dos@example.org' ), Zones::recipients( '90000002', 'Zona 1' ) );
+		$this->assertCount( 3, Zones::history() );
+		$this->assertSame( '90000001; otro@example.org', Zones::history()[0]['texts']['pse_centre_staff'] );
+
+		$this->assertStringContainsString( 'pse_notice=denied', $this->post( 'restore', array( 'pse_version' => '1' ) ) );
+		$this->as_role( 'pse_psychologist' );
+		$this->assertStringContainsString( 'pse_notice=denied', $this->post( 'restore', array( 'pse_version' => (string) $version ) ) );
+		$this->assertCount( 3, Zones::history() );
+	}
+
+	/**
+	 * Vaciar una lista o dejarla en menos de la mitad pide confirmación.
+	 */
+	public function test_emptying_a_zone_list_needs_confirmation() {
+		$this->as_role( 'pse_coordinator' );
+		Zones::store( array( 'pse_centre_staff' => "90000001; uno@example.org\n90000002; dos@example.org\n90000003; tres@example.org" ) );
+		$fields = array(
+			'pse_centres'      => Zones::text( 'pse_centres' ),
+			'pse_staff'        => Zones::text( 'pse_staff' ),
+			'pse_centre_staff' => '',
+		);
+		$this->assertStringContainsString( 'pse_notice=shrunk', $this->post( 'zones', $fields ) );
+		$this->assertSame( array( 'uno@example.org' ), Zones::recipients( '90000001', 'Zona 1' ), 'no se ha guardado' );
+
+		$_POST = array();
+		$body  = Views::screen( 'zones' )['body'];
+		$this->assertStringContainsString( 'Sí, quiero sustituir la lista', $body );
+		$this->assertStringContainsString( 'Profesional de cada centro', $body );
+		$this->assertStringContainsString( 'id="pse-centre-staff" name="pse_centre_staff" rows="14" placeholder="90000001; profesional@example.org"></textarea>', $body, 'lo que se pegó vuelve al formulario' );
+
+		$fields['pse_centre_staff'] = '90000001; uno@example.org';
+		$this->assertStringContainsString( 'pse_notice=shrunk', $this->post( 'zones', $fields ), 'una de tres es menos de la mitad' );
+		$fields['pse_centre_staff'] = "90000001; uno@example.org\n90000002; dos@example.org";
+		$this->assertStringContainsString( 'pse_notice=saved', $this->post( 'zones', $fields ), 'dos de tres, sí' );
+
+		$fields['pse_centre_staff'] = '';
+		$this->assertStringContainsString( 'pse_notice=saved', $this->post( 'zones', $fields + array( Actions::CONFIRM => '1' ) ) );
+		$this->assertSame( array(), Zones::centre_staff() );
 	}
 }
