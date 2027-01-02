@@ -405,6 +405,56 @@ class Test_Screens extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Quien coordina y tiene el perfil corrige el asunto desde el listado y
+	 * vuelve a donde estaba; sin él no puede, aunque envíe el formulario.
+	 */
+	public function test_a_subject_editor_corrects_a_subject_from_the_list() {
+		$id     = Requests::create( $this->as_role( 'pse_school_head', '90000001' ), 'distress', 'individual', 'authorized' );
+		$fields = array(
+			'pse_id'       => (string) $id,
+			'pse_subject'  => 'bullying',
+			'pse_f_zone'   => 'Zona 1',
+			'pse_p'        => '2',
+			'pse_f_colado' => 'x',
+		);
+		$this->assertStringContainsString( 'pse_notice=denied', $this->post( 'subject', $fields ) );
+		$this->assertSame( 'distress', get_post_meta( $id, Requests::SUBJECT, true ) );
+
+		$this->as_role( 'pse_psychologist', '', 'uno@example.org' );
+		$_POST = array();
+		$this->assertStringNotContainsString( 'name="pse_subject"', Views::screen( 'zone' )['body'] );
+
+		$coord = $this->as_role( 'pse_coordinator' );
+		$this->assertStringNotContainsString( 'name="pse_subject"', Views::screen( 'all' )['body'] );
+		$this->assertStringContainsString( 'pse_notice=denied', $this->post( 'subject', $fields ) );
+		$this->assertSame( 'distress', get_post_meta( $id, Requests::SUBJECT, true ) );
+
+		wp_get_current_user()->add_role( 'pse_subject_editor' );
+		$_POST = array();
+		$_GET  = array( 'pse_f_zone' => 'Zona 1' );
+		$body  = Views::screen( 'all' )['body'];
+		$this->assertStringContainsString( 'name="pse_subject"', $body );
+		$this->assertStringContainsString( '<input type="hidden" name="pse_f_zone" value="Zona 1">', $body );
+		$this->assertStringNotContainsString( 'Corregido el', $body );
+
+		$_GET = array();
+		$stop = $this->post( 'subject', $fields );
+		$this->assertStringContainsString( 'pse_tab=all', $stop );
+		$this->assertStringContainsString( 'pse_notice=saved', $stop );
+		$this->assertMatchesRegularExpression( '/pse_f_zone=Zona(\+|%20)1/', $stop );
+		$this->assertStringContainsString( 'pse_p=2', $stop );
+		$this->assertStringNotContainsString( 'colado', $stop );
+		$this->assertSame( 'bullying', get_post_meta( $id, Requests::SUBJECT, true ) );
+
+		$_POST = array();
+		$body  = Views::screen( 'all' )['body'];
+		$this->assertStringContainsString( 'Corregido el ' . wp_date( 'd/m/Y' ) . ' por ' . get_userdata( $coord )->display_name, $body );
+		$this->assertStringContainsString( '<option value="bullying" selected=\'selected\'>', $body );
+
+		$this->assertStringContainsString( 'pse_notice=subject', $this->post( 'subject', array( 'pse_subject' => 'inventado' ) + $fields ) );
+	}
+
+	/**
 	 * El CSV: cabecera, una línea por solicitud, y nada que una hoja de cálculo ejecute.
 	 */
 	public function test_the_csv_is_quoted_and_safe() {

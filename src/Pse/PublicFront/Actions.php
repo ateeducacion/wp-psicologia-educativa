@@ -10,10 +10,11 @@ namespace Pse\PublicFront;
 use Pse\Access\Access;
 use Pse\Access\Requesters;
 use Pse\Centre\Zones;
+use Pse\Domain\Vocabulary;
 use Pse\PostType\Requests;
 
 /**
- * Tres formularios y los tres por POST, con su nonce y su permiso comprobado
+ * Cuatro formularios y los cuatro por POST, con su nonce y su permiso comprobado
  * aquí, no en la pantalla que los pinta. Cada uno devuelve adónde volver:
  * POST → redirección → GET.
  */
@@ -59,6 +60,7 @@ final class Actions {
 		$handlers = array(
 			'create'  => 'create',
 			'status'  => 'status',
+			'subject' => 'subject',
 			'zones'   => 'zones',
 			'restore' => 'restore',
 		);
@@ -112,6 +114,25 @@ final class Actions {
 				Screen::ARG_NOTICE => $done ? 'saved' : 'denied',
 			)
 		);
+	}
+
+	/**
+	 * The coordination corrects the subject a centre chose.
+	 *
+	 * @return string
+	 */
+	private static function subject(): string {
+		$subject = sanitize_key( self::posted( 'pse_subject' ) );
+		$notice  = 'subject';
+		if ( isset( Vocabulary::subjects()[ $subject ] ) ) {
+			$notice = Requests::set_subject( absint( self::posted( 'pse_id' ) ), $subject ) ? 'saved' : 'denied';
+		}
+		$back = array( Screen::ARG_TAB => 'all' );
+		foreach ( Views::ALL_FILTERS as $name ) {
+			$back[ 'pse_f_' . $name ] = self::posted( 'pse_f_' . $name );
+		}
+		$back['pse_p'] = self::posted( 'pse_p' );
+		return Screen::url( $back + array( Screen::ARG_NOTICE => $notice ) );
 	}
 
 	/**

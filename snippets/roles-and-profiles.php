@@ -1,7 +1,7 @@
 <?php
 /**
  * Snippet Name: PSE — Roles
- * Description: Registra los tres roles del aplicativo de solicitudes de intervención —dirección de centro, psicología educativa y coordinación— y la capacidad de administrarlo. Las capacidades propias las reparte el aplicativo.
+ * Description: Registra los roles del aplicativo de solicitudes de intervención —dirección de centro, psicología educativa, coordinación y corrección de asuntos— y la capacidad de administrarlo. Las capacidades propias las reparte el aplicativo.
  * Scope: global
  * Priority: 5
  *
@@ -30,16 +30,21 @@ if ( ! function_exists( 'pse_role_definitions' ) ) {
 	 */
 	function pse_role_definitions(): array {
 		$roles = array(
-			'pse_school_head'  => array(
+			'pse_school_head'    => array(
 				'label' => 'Dirección de centro',
 				'caps'  => array( 'read' ),
 			),
-			'pse_psychologist' => array(
+			'pse_psychologist'   => array(
 				'label' => 'Psicología educativa',
 				'caps'  => array( 'read' ),
 			),
-			'pse_coordinator'  => array(
+			'pse_coordinator'    => array(
 				'label' => 'Coordinación',
+				'caps'  => array( 'read' ),
+			),
+			// Se da además del de coordinación: solo, no abre ninguna pantalla.
+			'pse_subject_editor' => array(
+				'label' => 'Corrección de asuntos',
 				'caps'  => array( 'read' ),
 			),
 		);
