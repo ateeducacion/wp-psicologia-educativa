@@ -37,7 +37,7 @@ vendor/ateeducacion/wp-snippet-app-kit/  El kit: empaquetador, sincronización, 
 scripts/mu-plugins/      Herramientas solo de desarrollo: cuentas de prueba y cambio de usuario.
 assets/                  La hoja de estilos y el guion, que el bundle lleva dentro.
 tests/unit/, tests/js/   PHPUnit contra WordPress y Vitest.
-docs/                    ADR, SDD, requisitos y plan.
+docs/                    ADR, SDD, requisitos, plan y convenciones.
 .local/                  Material privado de quien despliega. No se versiona ni se cita.
 ```
 
@@ -160,89 +160,31 @@ Si es tu caso, dos consecuencias para ti:
   encolado. **Nunca se inlinean en el bundle.** El CDN **no** es un problema en
   este proyecto: es el camino
   (ADR-0002).
-- **CI:** `ci.yml` llama a `app-ci.yml` del kit ([ADR-0013](docs/adr/ADR-0013-el-kit-solo-se-instala-en-desarrollo.md)).
-  `make check-kit` verifica las referencias de Composer, CI y Playground,
-  las skills y los bundles. Durante el borrador se fija un commit integrado.
-  `ci / test` ejecuta `make check-wp-env` tras provisionar y antes de medir
-  la cobertura. Cualquier error o aviso de Plugin Check hace fallar el job.
-  PHPUnit también se ejecuta en multisitio antes de la cobertura en sitio único.
-  Los controles propios incluyen privacidad, provisión y JavaScript.
-  PHPMD corre en el workflow común. Además, `phpmd.yml` guarda el informe SARIF
-  en cada ejecución y los viernes. Un job aislado lo envía a Code Scanning en
-  los PR del repositorio y en la rama principal. El informe es obligatorio y
-  el envío es informativo.
-- **`main` está protegida** por un ruleset de GitHub
-  (ADR-0002):
-  solo se mezcla por PR y con el check `summary` en verde, que agrupa
-  `ci / lint`, `ci / test`, `Comprobaciones propias` y el informe PHPMD. Codecov
-  es informativo y no bloquea. Es el mismo modelo que el kit, sin
-  aprobaciones obligatorias porque el repositorio lo mantiene una sola
-  persona. Es configuración del repositorio, no código. `ci.yml` corre en
-  todos los PR, también en los de solo documentación, para que `summary`
-  siempre exista.
 - **Scripts de `scripts/`:** idempotentes, **sin `WP_CLI`** (corren también
   bajo Playground), raíz con `dirname( __DIR__ )`, y lanzan `RuntimeException`
   cuando algo falla, para que `make provision` se caiga en vez de seguir a
   medias.
 - **Listas cerradas en código, no en taxonomía:** los estados y los asuntos
   por defecto viven en `Domain/Vocabulary.php`.
+- **Workflows, CI y protección de `main`:** lee [docs/convenciones.md](docs/convenciones.md#workflows-y-ci)
+  antes de tocar `.github/workflows/`. `main` solo recibe PR con el CI en verde.
 
 ### Idiomas
 
-Qué va en cada idioma. Si algo no está en esta tabla, va en castellano: es lo
-que lee una persona.
-
-| Qué | Idioma |
-|--|--|
-| Identificadores que se llaman: clases, métodos, funciones, nombres de fichero | **inglés** |
-| Variables y parámetros locales | **inglés** |
-| Slugs, claves de meta y sus valores, roles, opciones y hooks | **inglés** |
-| Nombres de test | **inglés** (son funciones) |
-| Docblocks (`/** … */`) | **inglés** |
-| Comentarios sueltos (`// …`) | **castellano** si explican una regla del dominio o una decisión; inglés si son puramente técnicos |
-| Cadenas de la interfaz, etiquetas, mensajes de error y avisos | **castellano** |
-| ADR, SDD, requisitos, planes, `CHANGELOG`, `README`, este fichero | **castellano** |
-| Mensajes de commit, títulos y descripciones de PR | **castellano** |
-| `Makefile`: `help` y comentarios | **castellano** |
-| URL de las páginas | **castellano** |
-
-**La raya está entre lo que lee una máquina y lo que lee una persona**: en
-inglés el slug del tipo de contenido, las claves de
-meta y sus valores (`pse_status`, `in_progress`), los roles
-(`pse_psychologist`), las opciones, los hooks y las clases que los reflejan. En
-castellano las cadenas, las etiquetas, los rótulos de rol y las URL de las
-páginas, que se comparten y se teclean.
-
-Los nombres de las zonas son **datos**, no identificadores: van como los
-escriba quien coordina.
-
-**Por qué los comentarios del dominio van en castellano:** quien los lee
-—persona o agente— tiene que enlazarlos con el requisito y con la cadena que
-sale en pantalla, y ambos están en castellano. Los docblocks no: describen la
-API, sus etiquetas ya son inglesas y las revisa WPCS.
+**Lo que lee una máquina, en inglés; lo que lee una persona, en castellano.** En inglés: clases, métodos,
+variables, ficheros, slugs, claves de meta y sus valores, roles, opciones, hooks, tests y docblocks. En
+castellano: la interfaz, los mensajes, las URL de las páginas, la documentación, los commits y los PR, y
+los comentarios que explican una regla del dominio. La tabla completa está en
+[docs/convenciones.md](docs/convenciones.md#idiomas).
 
 ---
 
 ## Política ADR/SDD
 
-Toda decisión no trivial de IA se registra en `docs/adr/` o `docs/sdd/` con
-`ai_assistance` (tool, model). Plantillas e índices en esos directorios; el ID
-es `max(existentes) + 1`, con ceros a la izquierda, y nunca se reutiliza.
-
-Una ADR aceptada **no se reescribe**: se le añade una `## Adenda — AAAA-MM-DD`,
-o se crea una ADR nueva con `supersedes` / `superseded_by` y se actualiza
-`registro.md`.
-
-La raya está en **publicado**. Mientras una ADR no haya salido del repositorio
-—sin commit, sin enlace compartido— no es todavía la dirección de nadie y se
-corrige en su propio texto; ahí es donde se consolida y se renumera. En cuanto
-hay commit, el identificador y el texto se congelan y toda corrección es adenda
-o ADR nueva.
-
-Evidencia antes que preferencia: cada afirmación técnica lleva su fuente
-verificable (ruta del repo con línea, documentación oficial, experimento
-reproducible, PR o ADR previa). Los contras se escriben con la misma dureza
-que los pros.
+Toda decisión no trivial de IA se registra en `docs/adr/` o `docs/sdd/` con `ai_assistance` (tool, model)
+y una fuente verificable para cada afirmación técnica. El ID es `max(existentes) + 1` y nunca se reutiliza.
+Una ADR con commit **no se reescribe**: adenda, o ADR nueva con `supersedes` / `superseded_by` y
+`registro.md` al día. El detalle está en [docs/convenciones.md](docs/convenciones.md#política-adrsdd).
 
 ---
 
