@@ -92,7 +92,7 @@ Ni una capa más. Si crees que hace falta otra, escribe la ADR primero.
 | Controles de CI sobre el sitio ya provisionado | `make check-wp-env` |
 | Publicar una versión | `make release` (tras cerrar el bloque del CHANGELOG) |
 | Copiar los datos antes de desplegar | `npm run backup`: los deja en `.local/backups/`, que no se versiona. Solo lee. El sitio necesita una vez el snippet «Copia de datos (solo lectura)», que viene en el paquete del cliente |
-| Llevar un snippet al sitio de destino | `npm run backup` y después `npm run snippets -- …`, siguiendo la skill `wp-code-snippets`: `list` → `diff` con la última versión publicada (si no coincide, parar: alguien lo ha editado en el sitio) → `diff` con la nueva → `pull` → `push --dry-run` → `push --yes` solo con aprobación expresa → comprobar `active`, `code_error` y que la web responde |
+| Llevar un snippet al sitio de destino | `npm run backup` y después `npm run snippets -- …`, siguiendo la skill `wp-code-snippets`: `list` → `pull` → `diff` con la versión desplegada, que dice el `@version` del bundle que hay en el sitio y se saca con `git show vX.Y.Z:snippets/…` (si no coincide, parar: alguien lo ha editado en el sitio) → `diff` con la nueva → `push --dry-run` → `push --yes` solo con aprobación expresa → comprobar `active`, `code_error` y que la web responde |
 
 Sitio local: <http://localhost:8958> (`admin` / `password`). Tests en el 8959.
 Los puertos son otros que los de los aplicativos hermanos para poder tenerlos arrancados a la vez.
